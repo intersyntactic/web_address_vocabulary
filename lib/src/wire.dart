@@ -21,37 +21,37 @@ String _string(Object? json, String field) => switch (json) {
   _ => throw FormatException('$field: not a string'),
 };
 
+/// [json] read by [parse], or a [FormatException] saying [field] is not
+/// [what]. The message is built without the value, which may be a signed
+/// address carrying a token.
+T _parsed<T>(
+  Object? json,
+  String field,
+  String what,
+  T? Function(String) parse,
+) =>
+    parse(_string(json, field)) ?? (throw FormatException('$field: not $what'));
+
 // Origin
 
 Object? encodeOrigin(Origin origin) => origin.value.toString();
 
-/// Its error names [field], never the value, which may be a signed address.
-Origin decodeOrigin(Object? json, [String field = 'origin']) {
-  final raw = _string(json, field);
-  return Origin.parse(raw) ?? (throw FormatException('$field: not an origin'));
-}
+Origin decodeOrigin(Object? json, [String field = 'origin']) =>
+    _parsed(json, field, 'an origin', Origin.parse);
 
 // WebPath
 
 Object? encodeWebPath(WebPath path) => path.value;
 
-/// Its error names [field], never the value, which may carry a token.
-WebPath decodeWebPath(Object? json, [String field = 'path']) {
-  final raw = _string(json, field);
-  return WebPath.parse(raw) ??
-      (throw FormatException('$field: not a web path'));
-}
+WebPath decodeWebPath(Object? json, [String field = 'path']) =>
+    _parsed(json, field, 'a web path', WebPath.parse);
 
 // PathPrefix
 
 Object? encodePathPrefix(PathPrefix prefix) => prefix.value;
 
-/// Its error names [field], never the value, which may carry a token.
-PathPrefix decodePathPrefix(Object? json, [String field = 'pathPrefix']) {
-  final raw = _string(json, field);
-  return PathPrefix.parse(raw) ??
-      (throw FormatException('$field: not a path prefix'));
-}
+PathPrefix decodePathPrefix(Object? json, [String field = 'pathPrefix']) =>
+    _parsed(json, field, 'a path prefix', PathPrefix.parse);
 
 // AddressPrefix
 

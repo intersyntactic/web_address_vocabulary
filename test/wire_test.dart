@@ -100,32 +100,32 @@ void main() {
     final cases = <String, (Object? Function(), String)>{
       'origin with a query': (
         () => decodeOrigin('https://a.example/download?$secret'),
-        'origin',
+        'origin: not an origin',
       ),
       'web path climbing out': (
         () => decodeWebPath('/../download?$secret'),
-        'path',
+        'path: not a web path',
       ),
       'path prefix with no trailing slash': (
         () => decodePathPrefix('/download?$secret'),
-        'pathPrefix',
+        'pathPrefix: not a path prefix',
       ),
       'origin inside an address prefix': (
         () => decodeAddressPrefix({
           'origin': 'https://a.example/download?$secret',
           'pathPrefix': '/a/',
         }),
-        'addressPrefix.origin',
+        'addressPrefix.origin: not an origin',
       ),
     };
-    for (final MapEntry(key: name, value: (decode, field)) in cases.entries) {
+    for (final MapEntry(key: name, value: (decode, message)) in cases.entries) {
       test(name, () {
         expect(
           decode,
           throwsA(
             isA<FormatException>()
-                .having((e) => e.message, 'message', contains(field))
-                .having((e) => e.toString(), 'text', isNot(contains('SECRET'))),
+                .having((e) => e.message, 'message', message)
+                .having((e) => e.source, 'source', isNull),
           ),
         );
       });
