@@ -2,12 +2,15 @@
 
 ## 0.1.3
 
-- `decodeOrigin`, `decodeWebPath` and `decodePathPrefix` no longer repeat
-  the value they refuse in their `FormatException`; the message names
-  the field and what was wrong (`addressPrefix.origin: not an origin`).
-  A refused value can be a signed address whose query holds a token,
-  and an exception's message ends up in logs. What is accepted and
-  what is sent are unchanged.
+- No decoder repeats the sender's text in its `FormatException`; the
+  message names the field and what was wrong
+  (`addressPrefix.origin: not an origin`). A refused value can be a
+  signed address whose query holds a token, and an exception's message
+  ends up in logs. This covers an unexpected key too:
+  `decodeAddressPrefix` now refuses one with
+  `addressPrefix: carries a key not expected here` rather than naming it
+  (0.1.1 named it, as `addressPrefix.x`). What is accepted and what is
+  sent are unchanged.
 
 ## 0.1.2
 

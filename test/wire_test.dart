@@ -77,7 +77,7 @@ void main() {
       );
     });
 
-    test('refuses a key it does not expect, naming it', () {
+    test('refuses a key it does not expect, naming the object', () {
       expect(
         () => decodeAddressPrefix({
           'origin': 'https://a.example',
@@ -88,7 +88,7 @@ void main() {
           isA<FormatException>().having(
             (e) => e.message,
             'message',
-            contains('addressPrefix.x'),
+            'addressPrefix: carries a key not expected here',
           ),
         ),
       );
@@ -116,6 +116,14 @@ void main() {
           'pathPrefix': '/a/',
         }),
         'addressPrefix.origin: not an origin',
+      ),
+      'an unexpected key': (
+        () => decodeAddressPrefix({
+          'origin': 'https://a.example',
+          'pathPrefix': '/a/',
+          'https://a.example/download?$secret': 1,
+        }),
+        'addressPrefix: carries a key not expected here',
       ),
     };
     for (final MapEntry(key: name, value: (decode, message)) in cases.entries) {
