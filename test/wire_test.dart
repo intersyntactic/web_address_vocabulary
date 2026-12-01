@@ -94,4 +94,41 @@ void main() {
       );
     });
   });
+
+  group('a refused value is never repeated in the error', () {
+    const secret = 'tempauth=SECRET';
+    final cases = <String, (Object? Function(), String)>{
+      'origin with a query': (
+        () => decodeOrigin('https://a.example/download?$secret'),
+        'origin',
+      ),
+      'web path climbing out': (
+        () => decodeWebPath('/../download?$secret'),
+        'path',
+      ),
+      'path prefix with no trailing slash': (
+        () => decodePathPrefix('/download?$secret'),
+        'pathPrefix',
+      ),
+      'origin inside an address prefix': (
+        () => decodeAddressPrefix({
+          'origin': 'https://a.example/download?$secret',
+          'pathPrefix': '/a/',
+        }),
+        'addressPrefix.origin',
+      ),
+    };
+    for (final MapEntry(key: name, value: (decode, field)) in cases.entries) {
+      test(name, () {
+        expect(
+          decode,
+          throwsA(
+            isA<FormatException>()
+                .having((e) => e.message, 'message', contains(field))
+                .having((e) => e.toString(), 'text', isNot(contains('SECRET'))),
+          ),
+        );
+      });
+    }
+  });
 }

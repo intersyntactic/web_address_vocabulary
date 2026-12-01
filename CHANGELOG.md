@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.3
+
+- `decodeOrigin`, `decodeWebPath` and `decodePathPrefix` no longer repeat
+  the value they refuse in their `FormatException`; the message names
+  the field and what was wrong (`addressPrefix.origin: not an origin`).
+  A refused value can be a signed address whose query holds a token,
+  and an exception's message ends up in logs. What is accepted and
+  what is sent are unchanged.
+
 ## 0.1.2
 
 - `WebPath.parse('')` returns `WebPath.root`, the bare site, instead of

@@ -25,30 +25,32 @@ String _string(Object? json, String field) => switch (json) {
 
 Object? encodeOrigin(Origin origin) => origin.value.toString();
 
+/// Its error names [field], never the value, which may be a signed address.
 Origin decodeOrigin(Object? json, [String field = 'origin']) {
   final raw = _string(json, field);
-  return Origin.parse(raw) ??
-      (throw FormatException('$field: not an origin ($raw)'));
+  return Origin.parse(raw) ?? (throw FormatException('$field: not an origin'));
 }
 
 // WebPath
 
 Object? encodeWebPath(WebPath path) => path.value;
 
+/// Its error names [field], never the value, which may carry a token.
 WebPath decodeWebPath(Object? json, [String field = 'path']) {
   final raw = _string(json, field);
   return WebPath.parse(raw) ??
-      (throw FormatException('$field: not a web path ($raw)'));
+      (throw FormatException('$field: not a web path'));
 }
 
 // PathPrefix
 
 Object? encodePathPrefix(PathPrefix prefix) => prefix.value;
 
+/// Its error names [field], never the value, which may carry a token.
 PathPrefix decodePathPrefix(Object? json, [String field = 'pathPrefix']) {
   final raw = _string(json, field);
   return PathPrefix.parse(raw) ??
-      (throw FormatException('$field: not a path prefix ($raw)'));
+      (throw FormatException('$field: not a path prefix'));
 }
 
 // AddressPrefix
