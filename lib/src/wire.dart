@@ -1,55 +1,58 @@
 import 'web_address.dart';
 
+/// A refusal saying [field] [what], such as `origin: not an origin`. It is
+/// handed no value, so it cannot repeat one: a refused value or an
+/// unexpected key is the sender's text and may be a signed address.
+FormatException _refused(String field, String what) =>
+    FormatException('$field: $what');
+
 /// [json] as a `Map<String, Object?>` holding no key but [keys], or a
-/// [FormatException] naming [field] and the first key it doesn't expect.
+/// refusal naming [field].
 Map<String, Object?> _object(Object? json, String field, Set<String> keys) {
   final map = switch (json) {
     final Map<String, Object?> map => map,
-    _ => throw FormatException('$field: not an object'),
+    _ => throw _refused(field, 'not an object'),
   };
-  for (final key in map.keys) {
-    if (!keys.contains(key)) {
-      throw FormatException('$field.$key: not expected here');
-    }
+  if (!map.keys.every(keys.contains)) {
+    throw _refused(field, 'carries a key not expected here');
   }
   return map;
 }
 
-/// [json] as a [String], or a [FormatException] naming [field].
+/// [json] as a [String], or a refusal naming [field].
 String _string(Object? json, String field) => switch (json) {
   final String s => s,
-  _ => throw FormatException('$field: not a string'),
+  _ => throw _refused(field, 'not a string'),
 };
+
+/// [json] read by [parse], or a refusal saying [field] is not [what].
+T _parsed<T>(
+  Object? json,
+  String field,
+  String what,
+  T? Function(String) parse,
+) => parse(_string(json, field)) ?? (throw _refused(field, 'not $what'));
 
 // Origin
 
 Object? encodeOrigin(Origin origin) => origin.value.toString();
 
-Origin decodeOrigin(Object? json, [String field = 'origin']) {
-  final raw = _string(json, field);
-  return Origin.parse(raw) ??
-      (throw FormatException('$field: not an origin ($raw)'));
-}
+Origin decodeOrigin(Object? json, [String field = 'origin']) =>
+    _parsed(json, field, 'an origin', Origin.parse);
 
 // WebPath
 
 Object? encodeWebPath(WebPath path) => path.value;
 
-WebPath decodeWebPath(Object? json, [String field = 'path']) {
-  final raw = _string(json, field);
-  return WebPath.parse(raw) ??
-      (throw FormatException('$field: not a web path ($raw)'));
-}
+WebPath decodeWebPath(Object? json, [String field = 'path']) =>
+    _parsed(json, field, 'a web path', WebPath.parse);
 
 // PathPrefix
 
 Object? encodePathPrefix(PathPrefix prefix) => prefix.value;
 
-PathPrefix decodePathPrefix(Object? json, [String field = 'pathPrefix']) {
-  final raw = _string(json, field);
-  return PathPrefix.parse(raw) ??
-      (throw FormatException('$field: not a path prefix ($raw)'));
-}
+PathPrefix decodePathPrefix(Object? json, [String field = 'pathPrefix']) =>
+    _parsed(json, field, 'a path prefix', PathPrefix.parse);
 
 // AddressPrefix
 
