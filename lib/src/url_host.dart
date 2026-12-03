@@ -9,9 +9,11 @@
 /// is sent to exactly the host it is compared as.
 ///
 /// A domain is accepted only as dot-separated labels of ASCII letters,
-/// digits, `-` and `_`, with an optional trailing dot, which keeps it a
-/// distinct origin as browsers do. The standard accepts more (`a!b`,
-/// `a..b`); refusing them keeps one spelling per domain. A non-ASCII
+/// digits, `-` and `_`. The standard accepts more (`a!b`, `a..b`, and a
+/// trailing dot, which reaches the same machine as a distinct origin:
+/// `localhost.` is `localhost`); refusing them keeps one spelling per
+/// domain. An IPv4 address may still end in a dot, which the standard
+/// drops (`1.2.3.4.` is `1.2.3.4`). A non-ASCII
 /// domain (`café.example`) is refused: write it in its `xn--` form, which
 /// is compared as written.
 String? canonicalHost(String host) {
@@ -38,7 +40,7 @@ String? canonicalHost(String host) {
 
 final _undecodable = RegExp('%(?![0-9a-fA-F]{2})');
 
-final _domain = RegExp(r'^[a-z0-9_-]+(\.[a-z0-9_-]+)*\.?$');
+final _domain = RegExp(r'^[a-z0-9_-]+(\.[a-z0-9_-]+)*$');
 
 /// Whether the standard reads [host] as IPv4: its last label, ignoring
 /// one trailing dot, is all digits or `0x` and hex digits.

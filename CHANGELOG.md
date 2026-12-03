@@ -13,8 +13,10 @@ refuses hosts and ports it used to accept. Move to `^0.2.0`.
 - `Origin.parse` returns null for a host the standard's host parser fails
   (`https://1.2.3.999`, an IPv6 zone, IPvFuture), and for a domain other
   than dot-separated labels of ASCII letters, digits, `-` and `_` (a
-  space, a stray `%`, `a!b`, an empty label). A trailing dot is accepted
-  and stays a distinct origin, as browsers treat it. A non-ASCII domain
+  space, a stray `%`, `a!b`, an empty label, a trailing dot). A trailing
+  dot reaches the same machine under a second origin, so a rule denying
+  `http://localhost` would miss `http://localhost.`; an IPv4 address may
+  still end in one, which the standard drops. A non-ASCII domain
   (`café.example`) is refused; write it in its `xn--` form.
 - `Origin.parse` returns null for a port that isn't decimal digits, which
   the standard fails and `Uri` read anyway: `:+80`, `:0x1BB` (as 443),

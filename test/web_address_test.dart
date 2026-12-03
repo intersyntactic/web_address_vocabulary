@@ -94,9 +94,15 @@ void main() {
         Origin.parse('https://a.example'),
       );
       expect(
-        Origin.parse('https://a.example.'),
-        isNot(Origin.parse('https://a.example')),
+        Origin.parse('https://1.2.3.4.'),
+        Origin.parse('https://1.2.3.4'),
       );
+    });
+
+    test('refuses a domain with a trailing dot, another name for it', () {
+      expect(Origin.parse('https://a.example.'), isNull);
+      expect(Origin.parse('http://localhost.'), isNull);
+      expect(Origin.parse('http://localhost.:8080'), isNull);
     });
 
     test('reads a host of a million digits in linear time', () {
