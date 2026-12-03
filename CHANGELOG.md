@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.1.6
+## 0.2.0
+
+Breaking: `Origin`'s `==` now compares canonical hosts, and `Origin.parse`
+refuses hosts and ports it used to accept. Move to `^0.2.0`.
 
 - `Origin` keeps its host in the URL Standard's serialisation, so every
   spelling of one site is one `Origin`: `https://0x7f.1`, `https://127.1`
