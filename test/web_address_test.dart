@@ -21,6 +21,42 @@ void main() {
         expect(Origin.parse('https://a.example:$port'), isNull, reason: port);
       }
     });
+
+    test('accepts a host of plain labels, an IPv4 address or an IPv6 one', () {
+      for (final (raw, host) in [
+        ('https://a.example', 'a.example'),
+        ('https://A.Example', 'a.example'),
+        ('https://%41.example', 'a.example'),
+        ('https://xn--bcher-kva.de', 'xn--bcher-kva.de'),
+        ('https://a_b-c.example', 'a_b-c.example'),
+        ('https://1.2.3.4', '1.2.3.4'),
+        ('https://[::1]:8080', '::1'),
+      ]) {
+        expect(Origin.parse(raw)?.value.host, host, reason: raw);
+      }
+    });
+
+    test('refuses a host that names no site', () {
+      for (final raw in [
+        'https://a b.example',
+        'https://%ff.example',
+        'https://%zz.example',
+        'https://a+b.example',
+        'https://a!b.example',
+        "https://a'b.example",
+        'https://a~b.example',
+        'https://[v1.x]',
+        'https://bücher.de',
+        'https://a..example',
+        'https://a.example.',
+      ]) {
+        expect(Origin.parse(raw), isNull, reason: raw);
+      }
+    });
+
+    test('refuses a signed port, which the URL standard fails', () {
+      expect(Origin.parse('https://a.example:+80'), isNull);
+    });
   });
 
   group('WebPath.parse', () {

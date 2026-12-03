@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.6
+
+- `Origin.parse` returns null for a host that names no site: one holding
+  a space, a stray or undecodable `%`, a character outside ASCII letters,
+  digits, `-` and `_`, or an empty label (`a..example`, a trailing dot).
+  It accepted these as escaped text (`https://a%20b.example`), which no
+  request ever matched. A non-ASCII host is written in its `xn--` form.
+  An IPv6 or IPv4 address is accepted as before.
+- `Origin.parse` returns null for a signed port (`:+80`), which the URL
+  standard fails and `Uri` read as `:80`.
+
 ## 0.1.4
 
 - `Origin.parse` returns null for a port too big for an int, instead of

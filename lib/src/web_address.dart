@@ -7,12 +7,19 @@ final class Origin {
 
   /// [raw] as an http(s) site, such as `https://api.example.com`, or null
   /// when it is not one, carries a path, query, fragment or credentials,
-  /// or names a port outside 1 to 65535.
+  /// names a port outside 1 to 65535 or with a sign, or has a host other
+  /// than an IP address or dot-separated labels of ASCII letters, digits,
+  /// `-` and `_`. A host outside the URL standard (a space, a stray `%`,
+  /// an empty label) names no site, and a non-ASCII one is written in
+  /// its `xn--` form.
   static Origin? parse(String raw) {
     final uri = Uri.tryParse(raw.trim());
     if (uri == null ||
         !(uri.scheme == 'http' || uri.scheme == 'https') ||
-        uri.host.isEmpty ||
+        !_isPlainHost(uri.host) ||
+        // No part an origin keeps can hold a `+`, so one is a signed port,
+        // which `Uri` reads as unsigned.
+        raw.contains('+') ||
         uri.userInfo.isNotEmpty ||
         uri.hasQuery ||
         uri.hasFragment ||
@@ -23,6 +30,14 @@ final class Origin {
     if (port == null) return null;
     return Origin._(Uri(scheme: uri.scheme, host: uri.host, port: port));
   }
+
+  /// Whether [host], as `Uri` normalised it (lowercased, `%41` decoded,
+  /// anything else escaped), is an IPv6 address, which `Uri` has checked,
+  /// or dot-separated labels, each of ASCII letters, digits, `-` and `_`.
+  static bool _isPlainHost(String host) =>
+      host.contains(':') || host.split('.').every(_label.hasMatch);
+
+  static final _label = RegExp(r'^[a-z0-9_-]+$');
 
   /// [uri]'s port, or null when it is outside 1 to 65535. Reading a port
   /// too big for an int throws, and that throw is not let out of [parse].
