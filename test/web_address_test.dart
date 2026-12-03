@@ -7,6 +7,8 @@ void main() {
       expect(Origin.parse('https://a.example:1')?.value.port, 1);
       expect(Origin.parse('https://a.example:65535')?.value.port, 65535);
       expect(Origin.parse('https://a.example')?.value.port, 443);
+      expect(Origin.parse('http://a.example')?.value.port, 80);
+      expect(Origin.parse('https://a.example:')?.value.port, 443);
     });
 
     test('refuses a port outside 1 to 65535 with null, never a throw', () {

@@ -121,6 +121,13 @@ void main() {
         }),
         'addressPrefix.origin: not an origin',
       ),
+      'a port too big to read inside an address prefix': (
+        () => decodeAddressPrefix({
+          'origin': 'https://secret.example:99999999999999999999',
+          'pathPrefix': '/a/',
+        }),
+        'addressPrefix.origin: not an origin',
+      ),
       'an unexpected key': (
         () => decodeAddressPrefix({
           'origin': 'https://a.example',
