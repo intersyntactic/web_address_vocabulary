@@ -12,8 +12,10 @@
   than dot-separated labels of ASCII letters, digits, `-` and `_` (a
   space, a stray `%`, `a!b`, an empty label). A trailing dot is accepted
   and stays a distinct origin, as browsers treat it. A non-ASCII domain
-  is written in its `xn--` form.
-- `Origin.parse` returns null for a signed port (`:+80`).
+  (`café.example`) is refused; write it in its `xn--` form.
+- `Origin.parse` returns null for a port that isn't decimal digits, which
+  the standard fails and `Uri` read anyway: `:+80`, `:0x1BB` (as 443),
+  `: 80`, `:80 `.
 - Tested against web-platform-tests' `urltestdata.json`: `Origin.parse`
   accepts none of the standard's http(s) failures, and every host it
   accepts is the standard's.

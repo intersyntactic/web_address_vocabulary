@@ -31,6 +31,10 @@ List<_Case> _cases() => [
       ),
 ];
 
+/// The port the URL Standard leaves out of [input]'s serialisation.
+int _defaultPort(String input) =>
+    input.toLowerCase().startsWith('https:') ? 443 : 80;
+
 /// [host] as `Uri.host` holds it: an IPv6 address without its brackets.
 String _bare(String host) =>
     host.startsWith('[') ? host.substring(1, host.length - 1) : host;
@@ -56,8 +60,17 @@ void main() {
         if (origin == null) return; // stricter than the standard is allowed
         final (:host, :port) = c.parsed!;
         expect(origin.value.host, _bare(host));
-        expect(origin.value.port, port ?? origin.value.port);
+        expect(origin.value.port, port ?? _defaultPort(c.input));
       });
     }
+  });
+
+  test('Origin.parse accepts the cases it is known to read', () {
+    // Pinned so a change that refuses more, down to refusing everything,
+    // shows here rather than passing as "stricter is allowed".
+    expect(
+      cases.where((c) => c.parsed != null && Origin.parse(c.input) != null),
+      hasLength(45),
+    );
   });
 }

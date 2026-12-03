@@ -11,6 +11,44 @@ void main() {
       expect(Origin.parse('https://a.example:')?.value.port, 443);
     });
 
+    test('refuses a port that is not decimal digits, though Uri reads it', () {
+      for (final raw in [
+        'https://a.example:+80',
+        'https://a.example:0x1BB/',
+        'http://a.example:0x50/',
+        'https://a.example:0x00000050/',
+        'https://a.example: 80/',
+        'https://a.example:80 /',
+        'https://a.example:\t80/',
+        'https://a.example:80\n/',
+        'https://a.example: 80/',
+      ]) {
+        expect(Origin.parse(raw), isNull, reason: raw);
+      }
+      expect(Origin.parse('https://a.example:0443')?.value.port, 443);
+    });
+
+    test('canonicalises every spelling of one site to one Origin', () {
+      final loopback = Origin.parse('https://127.0.0.1');
+      for (final raw in [
+        'https://0x7f.1',
+        'https://127.1',
+        'https://2130706433',
+        'https://0177.0.0.1',
+      ]) {
+        expect(Origin.parse(raw), loopback, reason: raw);
+      }
+      expect(Origin.parse('https://[0:0::1]'), Origin.parse('https://[::1]'));
+      expect(
+        Origin.parse('https://A.Example'),
+        Origin.parse('https://a.example'),
+      );
+      expect(
+        Origin.parse('https://a.example.'),
+        isNot(Origin.parse('https://a.example')),
+      );
+    });
+
     test('refuses a port outside 1 to 65535 with null, never a throw', () {
       for (final port in [
         '0',

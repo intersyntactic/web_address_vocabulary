@@ -11,7 +11,8 @@
 /// digits, `-` and `_`, with an optional trailing dot, which keeps it a
 /// distinct origin as browsers do. The standard accepts more (`a!b`,
 /// `a..b`); refusing them keeps one spelling per domain. A non-ASCII
-/// domain is written in its `xn--` form, compared as written.
+/// domain (`café.example`) is refused: write it in its `xn--` form, which
+/// is compared as written.
 String? canonicalHost(String host) {
   if (host.isEmpty || host.startsWith('[')) return null;
   if (host.contains(':')) return _ipv6(host);

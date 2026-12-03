@@ -8,35 +8,37 @@ final class Origin {
   const Origin._(this.value);
 
   /// [raw] as an http(s) site, such as `https://api.example.com`, or null
-  /// when it is not one, carries a path, query, fragment or credentials,
-  /// names a port outside 1 to 65535 or with a sign, or has a host that
-  /// [canonicalHost] refuses. The host is kept in the URL Standard's
-  /// serialisation, so every spelling of one site is one [Origin]:
-  /// `https://0x7f.1` is `https://127.0.0.1`.
+  /// when it is not one: it carries a path, query, fragment or
+  /// credentials, its port is not decimal digits from 1 to 65535, or
+  /// [canonicalHost] refuses its host. The host is kept in the URL
+  /// Standard's serialisation, so every spelling of one site is one
+  /// [Origin]: `https://0x7f.1` is `https://127.0.0.1`.
   static Origin? parse(String raw) {
+    final shape = _shape.firstMatch(raw.trim());
     final uri = Uri.tryParse(raw.trim());
-    if (uri == null ||
-        !(uri.scheme == 'http' || uri.scheme == 'https') ||
-        // No part an origin keeps can hold a `+` that the host check lets
-        // through, so one is a signed port, which `Uri` reads as unsigned.
-        raw.contains('+') ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        (uri.path.isNotEmpty && uri.path != '/')) {
-      return null;
-    }
+    if (shape == null || uri == null) return null;
     final host = canonicalHost(uri.host);
     final port = _portOf(uri);
-    if (host == null || port == null) return null;
+    final digits = shape.group(1) ?? '';
+    // `Uri` also reads `0x50`, `+80` and ` 80` as ports, which the shape
+    // refuses; its port must also be the one the shape's digits spell.
+    if (host == null ||
+        port == null ||
+        (digits.isNotEmpty && int.tryParse(digits) != port)) {
+      return null;
+    }
     return Origin._(Uri(scheme: uri.scheme, host: host, port: port));
   }
 
-  /// [uri]'s port, or null when it is outside 1 to 65535. `Uri.tryParse`
-  /// checks a port only for input it has to normalise (an uppercase host,
-  /// an IPv6 host, `:+80`); for input already in normal form it keeps the
-  /// digits unread, and `Uri.port` throws on one too big for an int. That
-  /// throw is not let out of [parse].
+  /// All an origin may be written as: `http` or `https`, `://`, an empty
+  /// `@` at most, a host, a port of decimal digits, and a `/` at most.
+  static final _shape = RegExp(
+    r'^https?://@?(?:\[[^\]\s]*\]|[^/\\?#@\[\]:\s]+)(?::([0-9]*))?/?$',
+    caseSensitive: false,
+  );
+
+  /// [uri]'s port, or null when it is outside 1 to 65535. Reading a port
+  /// too big for an int throws, and that throw is not let out of [parse].
   static int? _portOf(Uri uri) {
     final int port;
     try {
