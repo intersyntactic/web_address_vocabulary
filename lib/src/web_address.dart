@@ -1,3 +1,5 @@
+import 'url_host.dart';
+
 /// An http(s) site a request may be sent to: scheme, host and
 /// port only, with no path, query, fragment or credentials. A rule grants
 /// or denies by comparing one of these with `==`, so naming a site covers
@@ -7,21 +9,27 @@ final class Origin {
 
   /// [raw] as an http(s) site, such as `https://api.example.com`, or null
   /// when it is not one, carries a path, query, fragment or credentials,
-  /// or names a port outside 1 to 65535.
+  /// names a port outside 1 to 65535 or with a sign, or has a host that
+  /// [canonicalHost] refuses. The host is kept in the URL Standard's
+  /// serialisation, so every spelling of one site is one [Origin]:
+  /// `https://0x7f.1` is `https://127.0.0.1`.
   static Origin? parse(String raw) {
     final uri = Uri.tryParse(raw.trim());
     if (uri == null ||
         !(uri.scheme == 'http' || uri.scheme == 'https') ||
-        uri.host.isEmpty ||
+        // No part an origin keeps can hold a `+` that the host check lets
+        // through, so one is a signed port, which `Uri` reads as unsigned.
+        raw.contains('+') ||
         uri.userInfo.isNotEmpty ||
         uri.hasQuery ||
         uri.hasFragment ||
         (uri.path.isNotEmpty && uri.path != '/')) {
       return null;
     }
+    final host = canonicalHost(uri.host);
     final port = _portOf(uri);
-    if (port == null) return null;
-    return Origin._(Uri(scheme: uri.scheme, host: uri.host, port: port));
+    if (host == null || port == null) return null;
+    return Origin._(Uri(scheme: uri.scheme, host: host, port: port));
   }
 
   /// [uri]'s port, or null when it is outside 1 to 65535. `Uri.tryParse`

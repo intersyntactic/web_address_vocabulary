@@ -1,0 +1,112 @@
+/// [host], as `Uri` read it from an http(s) address, in the URL Standard's
+/// serialisation, or null when the standard's host parser fails it or it
+/// is a domain outside the labels accepted here.
+///
+/// Every spelling of one site comes out the same: `0x7f.1`, `127.1` and
+/// `2130706433` are all `127.0.0.1`, and `0:0::1` is `::1`. An `Origin`
+/// built from the result is therefore compared by the site it names, and
+/// is sent to exactly the host it is compared as.
+///
+/// A domain is accepted only as dot-separated labels of ASCII letters,
+/// digits, `-` and `_`, with an optional trailing dot, which keeps it a
+/// distinct origin as browsers do. The standard accepts more (`a!b`,
+/// `a..b`); refusing them keeps one spelling per domain. A non-ASCII
+/// domain is written in its `xn--` form, compared as written.
+String? canonicalHost(String host) {
+  if (host.isEmpty || host.startsWith('[')) return null;
+  if (host.contains(':')) return _ipv6(host);
+  final String decoded;
+  try {
+    decoded = Uri.decodeComponent(host).toLowerCase();
+  } on FormatException {
+    return null;
+  }
+  if (_endsInANumber(decoded)) return _ipv4(decoded);
+  return _domain.hasMatch(decoded) ? decoded : null;
+}
+
+final _domain = RegExp(r'^[a-z0-9_-]+(\.[a-z0-9_-]+)*\.?$');
+
+/// Whether the standard reads [host] as IPv4: its last label, ignoring
+/// one trailing dot, is all digits or `0x` and hex digits.
+bool _endsInANumber(String host) {
+  final labels = host.split('.');
+  if (labels.last.isEmpty && labels.length > 1) labels.removeLast();
+  return _number.hasMatch(labels.last);
+}
+
+final _number = RegExp(r'^([0-9]+|0x[0-9a-f]*)$');
+
+/// [host] by the standard's IPv4 parser, dotted-decimal, or null when it
+/// fails: up to four parts, each decimal, `0x` hex or `0`-led octal, every
+/// part but the last under 256 and the last filling the remaining bytes.
+String? _ipv4(String host) {
+  final parts = host.split('.');
+  if (parts.last.isEmpty && parts.length > 1) parts.removeLast();
+  if (parts.length > 4) return null;
+  final numbers = <BigInt>[];
+  for (final part in parts) {
+    final number = _ipv4Number(part);
+    if (number == null) return null;
+    numbers.add(number);
+  }
+  final last = numbers.removeLast();
+  if (numbers.any((n) => n > _byte)) return null;
+  if (last >= BigInt.from(256).pow(4 - numbers.length)) return null;
+  var address = last;
+  for (var i = 0; i < numbers.length; i++) {
+    address += numbers[i] << (8 * (3 - i));
+  }
+  return [
+    for (var shift = 24; shift >= 0; shift -= 8)
+      ((address >> shift) & _byte).toString(),
+  ].join('.');
+}
+
+final _byte = BigInt.from(255);
+
+/// [part] as an IPv4 number, or null when it is not one.
+BigInt? _ipv4Number(String part) {
+  if (part.isEmpty) return null;
+  final (digits, radix, allowed) = switch (part) {
+    _ when part.startsWith('0x') => (part.substring(2), 16, _hexDigits),
+    _ when part.length > 1 && part.startsWith('0') => (
+      part.substring(1),
+      8,
+      _octalDigits,
+    ),
+    _ => (part, 10, _decimalDigits),
+  };
+  if (digits.isEmpty) return BigInt.zero;
+  // Checked here because BigInt.tryParse also takes a sign.
+  if (!allowed.hasMatch(digits)) return null;
+  return BigInt.parse(digits, radix: radix);
+}
+
+final _hexDigits = RegExp(r'^[0-9a-f]+$');
+final _octalDigits = RegExp(r'^[0-7]+$');
+final _decimalDigits = RegExp(r'^[0-9]+$');
+
+/// [host] by the standard's IPv6 parser and serialiser, or null when it
+/// fails, as a zone (`%25eth0`) does: lowercase hex, no leading zeros, and
+/// the first longest run of two or more zero pieces written as `::`.
+String? _ipv6(String host) {
+  final List<int> bytes;
+  try {
+    bytes = Uri.parseIPv6Address(host);
+  } on FormatException {
+    return null;
+  }
+  final pieces = [for (var i = 0; i < 16; i += 2) bytes[i] << 8 | bytes[i + 1]];
+  var (start, length) = (-1, 1);
+  for (var i = 0; i < 8; i++) {
+    var run = 0;
+    while (i + run < 8 && pieces[i + run] == 0) {
+      run++;
+    }
+    if (run > length) (start, length) = (i, run);
+  }
+  String hex(Iterable<int> ps) => ps.map((p) => p.toRadixString(16)).join(':');
+  if (start < 0) return hex(pieces);
+  return '${hex(pieces.take(start))}::${hex(pieces.skip(start + length))}';
+}

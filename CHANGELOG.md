@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.6
+
+- `Origin` keeps its host in the URL Standard's serialisation, so every
+  spelling of one site is one `Origin`: `https://0x7f.1`, `https://127.1`
+  and `https://2130706433` are all `https://127.0.0.1`, and
+  `https://[0:0::1]` is `https://[::1]`. A rule that denies by `==` can no
+  longer be passed by respelling the address.
+- `Origin.parse` returns null for a host the standard's host parser fails
+  (`https://1.2.3.999`, an IPv6 zone, IPvFuture), and for a domain other
+  than dot-separated labels of ASCII letters, digits, `-` and `_` (a
+  space, a stray `%`, `a!b`, an empty label). A trailing dot is accepted
+  and stays a distinct origin, as browsers treat it. A non-ASCII domain
+  is written in its `xn--` form.
+- `Origin.parse` returns null for a signed port (`:+80`).
+- Tested against web-platform-tests' `urltestdata.json`: `Origin.parse`
+  accepts none of the standard's http(s) failures, and every host it
+  accepts is the standard's.
+
 ## 0.1.5
 
 - Every decoder reads through one boundary: anything thrown below this
