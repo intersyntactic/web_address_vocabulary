@@ -79,6 +79,15 @@ void main() {
       ]) {
         expect(Origin.parse(raw), loopback, reason: raw);
       }
+      // Above 2^31, where 32-bit shifts on the web would wrap.
+      expect(
+        Origin.parse('https://0xffffffff'),
+        Origin.parse('https://255.255.255.255'),
+      );
+      expect(
+        Origin.parse('https://3232235777'),
+        Origin.parse('https://192.168.1.1'),
+      );
       expect(Origin.parse('https://[0:0::1]'), Origin.parse('https://[::1]'));
       expect(
         Origin.parse('https://A.Example'),
@@ -88,6 +97,16 @@ void main() {
         Origin.parse('https://a.example.'),
         isNot(Origin.parse('https://a.example')),
       );
+    });
+
+    test('reads a host of a million digits in linear time', () {
+      final watch = Stopwatch()..start();
+      expect(Origin.parse('https://${'9' * 1000000}'), isNull);
+      expect(
+        Origin.parse('https://${'0' * 1000000}1'),
+        Origin.parse('https://0.0.0.1'),
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
     });
 
     test('never throws, whatever the host and port', () {

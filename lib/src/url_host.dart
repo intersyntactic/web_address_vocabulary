@@ -57,48 +57,51 @@ String? _ipv4(String host) {
   final parts = host.split('.');
   if (parts.last.isEmpty && parts.length > 1) parts.removeLast();
   if (parts.length > 4) return null;
-  final numbers = <BigInt>[];
+  final numbers = <int>[];
   for (final part in parts) {
     final number = _ipv4Number(part);
     if (number == null) return null;
     numbers.add(number);
   }
   final last = numbers.removeLast();
-  if (numbers.any((n) => n > _byte)) return null;
-  if (last >= BigInt.from(256).pow(4 - numbers.length)) return null;
+  if (numbers.any((n) => n > 255)) return null;
+  if (last >= _byteValues[4 - numbers.length]) return null;
   var address = last;
   for (var i = 0; i < numbers.length; i++) {
-    address += numbers[i] << (8 * (3 - i));
+    address += numbers[i] * _byteValues[3 - i];
   }
+  // Arithmetic rather than shifts, which a web build does in 32 bits.
   return [
-    for (var shift = 24; shift >= 0; shift -= 8)
-      ((address >> shift) & _byte).toString(),
+    for (var i = 3; i >= 0; i--) (address ~/ _byteValues[i] % 256).toString(),
   ].join('.');
 }
 
-final _byte = BigInt.from(255);
+/// 256 to the power of the index: the value of one unit in each byte.
+const _byteValues = [1, 0x100, 0x10000, 0x1000000, 0x100000000];
 
-/// [part] as an IPv4 number, or null when it is not one.
-BigInt? _ipv4Number(String part) {
+/// [part] as an IPv4 number, or null when it is not one or is over 32
+/// bits, which no part of an address can be. Read a digit at a time and
+/// stopped at 32 bits, so a host of a million digits costs a pass.
+int? _ipv4Number(String part) {
   if (part.isEmpty) return null;
-  final (digits, radix, allowed) = switch (part) {
-    _ when part.startsWith('0x') => (part.substring(2), 16, _hexDigits),
-    _ when part.length > 1 && part.startsWith('0') => (
-      part.substring(1),
-      8,
-      _octalDigits,
-    ),
-    _ => (part, 10, _decimalDigits),
+  final (digits, radix) = switch (part) {
+    _ when part.startsWith('0x') => (part.substring(2), 16),
+    _ when part.length > 1 && part.startsWith('0') => (part.substring(1), 8),
+    _ => (part, 10),
   };
-  if (digits.isEmpty) return BigInt.zero;
-  // Checked here because BigInt.tryParse also takes a sign.
-  if (!allowed.hasMatch(digits)) return null;
-  return BigInt.parse(digits, radix: radix);
+  var value = 0;
+  for (final unit in digits.codeUnits) {
+    final digit = switch (unit) {
+      >= 0x30 && <= 0x39 => unit - 0x30,
+      >= 0x61 && <= 0x66 => unit - 0x61 + 10,
+      _ => radix,
+    };
+    if (digit >= radix) return null;
+    value = value * radix + digit;
+    if (value > 0xffffffff) return null;
+  }
+  return value;
 }
-
-final _hexDigits = RegExp(r'^[0-9a-f]+$');
-final _octalDigits = RegExp(r'^[0-7]+$');
-final _decimalDigits = RegExp(r'^[0-9]+$');
 
 /// [host] by the standard's IPv6 parser and serialiser, or null when it
 /// fails, as a zone (`%25eth0`) does: lowercase hex, no leading zeros, and
