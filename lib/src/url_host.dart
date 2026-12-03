@@ -1,6 +1,7 @@
-/// [host], as `Uri` read it from an http(s) address, in the URL Standard's
-/// serialisation, or null when the standard's host parser fails it or it
-/// is a domain outside the labels accepted here.
+/// [host], as written in an http(s) address (an IPv6 address in its
+/// brackets), in the URL Standard's serialisation, or null when the
+/// standard's host parser fails it or it is a domain outside the labels
+/// accepted here.
 ///
 /// Every spelling of one site comes out the same: `0x7f.1`, `127.1` and
 /// `2130706433` are all `127.0.0.1`, and `0:0::1` is `::1`. An `Origin`
@@ -14,8 +15,17 @@
 /// domain (`café.example`) is refused: write it in its `xn--` form, which
 /// is compared as written.
 String? canonicalHost(String host) {
-  if (host.isEmpty || host.startsWith('[')) return null;
-  if (host.contains(':')) return _ipv6(host);
+  if (host.startsWith('[') && host.endsWith(']')) {
+    return _ipv6(host.substring(1, host.length - 1));
+  }
+  // A `%` the standard can't decode stays a `%`, which no domain may hold.
+  // Anything outside printable ASCII is refused before decoding, which
+  // would throw on it; the standard would map some of it (`％４１` is `a`).
+  if (host.isEmpty ||
+      host.contains(_undecodable) ||
+      host.codeUnits.any((c) => c < 0x21 || c > 0x7e)) {
+    return null;
+  }
   final String decoded;
   try {
     decoded = Uri.decodeComponent(host).toLowerCase();
@@ -25,6 +35,8 @@ String? canonicalHost(String host) {
   if (_endsInANumber(decoded)) return _ipv4(decoded);
   return _domain.hasMatch(decoded) ? decoded : null;
 }
+
+final _undecodable = RegExp('%(?![0-9a-fA-F]{2})');
 
 final _domain = RegExp(r'^[a-z0-9_-]+(\.[a-z0-9_-]+)*\.?$');
 

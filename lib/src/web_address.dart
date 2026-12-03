@@ -15,39 +15,27 @@ final class Origin {
   /// [Origin]: `https://0x7f.1` is `https://127.0.0.1`.
   static Origin? parse(String raw) {
     final shape = _shape.firstMatch(raw.trim());
-    final uri = Uri.tryParse(raw.trim());
-    if (shape == null || uri == null) return null;
-    final host = canonicalHost(uri.host);
-    final port = _portOf(uri);
-    final digits = shape.group(1) ?? '';
-    // `Uri` also reads `0x50`, `+80` and ` 80` as ports, which the shape
-    // refuses; its port must also be the one the shape's digits spell.
-    if (host == null ||
-        port == null ||
-        (digits.isNotEmpty && int.tryParse(digits) != port)) {
+    if (shape == null) return null;
+    final scheme = shape.group(1)!.toLowerCase();
+    final host = canonicalHost(shape.group(2)!);
+    final digits = shape.group(3) ?? '';
+    // An empty port is the scheme's; one too long for an int reads as null.
+    final port = digits.isEmpty
+        ? (scheme == 'https' ? 443 : 80)
+        : int.tryParse(digits);
+    if (host == null || port == null || port < 1 || port > 65535) {
       return null;
     }
-    return Origin._(Uri(scheme: uri.scheme, host: host, port: port));
+    return Origin._(Uri(scheme: scheme, host: host, port: port));
   }
 
-  /// All an origin may be written as: `http` or `https`, `://`, an empty
-  /// `@` at most, a host, a port of decimal digits, and a `/` at most.
+  /// All an origin may be written as, and its three parts: `http` or
+  /// `https`, `://`, an empty `@` at most, a host (an IPv6 address in
+  /// brackets), a port of decimal digits, and a `/` at most.
   static final _shape = RegExp(
-    r'^https?://@?(?:\[[^\]\s]*\]|[^/\\?#@\[\]:\s]+)(?::([0-9]*))?/?$',
+    r'^(https?)://@?(\[[^\]\s]*\]|[^/\\?#@\[\]:\s]+)(?::([0-9]*))?/?$',
     caseSensitive: false,
   );
-
-  /// [uri]'s port, or null when it is outside 1 to 65535. Reading a port
-  /// too big for an int throws, and that throw is not let out of [parse].
-  static int? _portOf(Uri uri) {
-    final int port;
-    try {
-      port = uri.port;
-    } on FormatException {
-      return null;
-    }
-    return port >= 1 && port <= 65535 ? port : null;
-  }
 
   final Uri value;
 

@@ -1,5 +1,46 @@
+import 'dart:math';
+
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart';
 import 'package:test/test.dart';
+
+/// Characters that mean something to a host or port, plus some that a
+/// decoder or a number parser could trip on.
+const _fuzzAlphabet = [
+  'a',
+  'Z',
+  '0',
+  '7',
+  '9',
+  'x',
+  'f',
+  '.',
+  ':',
+  '[',
+  ']',
+  '%',
+  '%2',
+  '%zz',
+  '%41',
+  '%FF',
+  '@',
+  '/',
+  '\\',
+  '+',
+  '-',
+  '_',
+  ' ',
+  '\t',
+  ' ',
+  'é',
+  '％',
+  '０',
+  '。',
+  '::',
+  '255',
+  '0x',
+  '99999999999999999999',
+  '\u{1F4A9}',
+];
 
 void main() {
   group('Origin.parse', () {
@@ -47,6 +88,17 @@ void main() {
         Origin.parse('https://a.example.'),
         isNot(Origin.parse('https://a.example')),
       );
+    });
+
+    test('never throws, whatever the host and port', () {
+      final random = Random(20261203);
+      for (var i = 0; i < 20000; i++) {
+        String pick() => _fuzzAlphabet[random.nextInt(_fuzzAlphabet.length)];
+        final host = List.generate(1 + random.nextInt(8), (_) => pick()).join();
+        final port = random.nextBool() ? ':${pick()}${pick()}' : '';
+        final raw = 'http${random.nextBool() ? 's' : ''}://$host$port';
+        expect(() => Origin.parse(raw), returnsNormally, reason: raw);
+      }
     });
 
     test('refuses a port outside 1 to 65535 with null, never a throw', () {
