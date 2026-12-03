@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.5
+
+- Every decoder reads through one boundary: anything thrown below this
+  package while decoding (by the SDK's `Uri`, or by a parser here) leaves
+  as a refusal of the field being read, `<field>: not readable`, carrying
+  nothing of what was thrown: no source, no stack trace. What was thrown
+  can repeat the input it read (a `FormatException`'s source, an
+  `ArgumentError`'s value), and 0.1.3 and 0.1.4 each closed one way it got
+  out; this closes the rest. What is accepted is unchanged.
+
 ## 0.1.4
 
 - `Origin.parse` returns null for a port too big for an int, instead of

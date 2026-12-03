@@ -1,7 +1,51 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart';
 import 'package:test/test.dart';
+
+/// A map whose every read calls [fail]: code below the decoder failing,
+/// with the sender's text in what it throws.
+final class _ThrowingMap extends MapBase<String, Object?> {
+  _ThrowingMap(this.fail);
+
+  final Never Function() fail;
+
+  @override
+  Object? operator [](Object? key) => fail();
+
+  @override
+  void operator []=(String key, Object? value) => fail();
+
+  @override
+  void clear() => fail();
+
+  @override
+  Iterable<String> get keys => fail();
+
+  @override
+  Object? remove(Object? key) => fail();
+}
+
+/// The [FormatException] [decode] throws, with the stack trace it carries.
+(FormatException, StackTrace) _refusalOf(void Function() decode) {
+  try {
+    decode();
+  } on FormatException catch (refusal, stackTrace) {
+    return (refusal, stackTrace);
+  }
+  fail('decoded without a refusal');
+}
+
+/// An exception that is neither a [FormatException] nor an [Error].
+final class _OtherException implements Exception {
+  _OtherException(this.text);
+
+  final String text;
+
+  @override
+  String toString() => text;
+}
 
 void main() {
   group('Origin', () {
@@ -147,6 +191,34 @@ void main() {
                 .having((e) => e.source, 'source', isNull),
           ),
         );
+      });
+    }
+  });
+
+  group('whatever is thrown below a decoder leaves as a refusal', () {
+    const secret = 'tempauth=SECRET';
+    final failures = <String, Never Function()>{
+      'a FormatException with a source': () =>
+          throw const FormatException(secret, secret, 0),
+      'another Exception': () => throw _OtherException(secret),
+      'an ArgumentError naming the value': () =>
+          throw ArgumentError.value(secret),
+      'a StateError': () => throw StateError(secret),
+      'an Error with a stack trace that names the value': () =>
+          Error.throwWithStackTrace(
+            StateError(secret),
+            StackTrace.fromString(secret),
+          ),
+    };
+    for (final MapEntry(key: name, value: fail) in failures.entries) {
+      test(name, () {
+        final (refusal, stackTrace) = _refusalOf(
+          () => decodeAddressPrefix(_ThrowingMap(fail)),
+        );
+        expect(refusal.message, 'addressPrefix: not readable');
+        expect(refusal.source, isNull);
+        expect('$refusal', isNot(contains('SECRET')));
+        expect('$stackTrace', isNot(contains('SECRET')));
       });
     }
   });
