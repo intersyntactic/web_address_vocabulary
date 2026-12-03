@@ -2,6 +2,27 @@ import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart';
 import 'package:test/test.dart';
 
 void main() {
+  group('Origin.parse', () {
+    test('accepts ports 1 to 65535, and keeps the default', () {
+      expect(Origin.parse('https://a.example:1')?.value.port, 1);
+      expect(Origin.parse('https://a.example:65535')?.value.port, 65535);
+      expect(Origin.parse('https://a.example')?.value.port, 443);
+      expect(Origin.parse('http://a.example')?.value.port, 80);
+      expect(Origin.parse('https://a.example:')?.value.port, 443);
+    });
+
+    test('refuses a port outside 1 to 65535 with null, never a throw', () {
+      for (final port in [
+        '0',
+        '65536',
+        '9223372036854775807',
+        '99999999999999999999',
+      ]) {
+        expect(Origin.parse('https://a.example:$port'), isNull, reason: port);
+      }
+    });
+  });
+
   group('WebPath.parse', () {
     test('accepts an ordinary path', () {
       expect(

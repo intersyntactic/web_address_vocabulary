@@ -6,8 +6,8 @@ final class Origin {
   const Origin._(this.value);
 
   /// [raw] as an http(s) site, such as `https://api.example.com`, or null
-  /// when it is not one, or carries a path, query, fragment or
-  /// credentials.
+  /// when it is not one, carries a path, query, fragment or credentials,
+  /// or names a port outside 1 to 65535.
   static Origin? parse(String raw) {
     final uri = Uri.tryParse(raw.trim());
     if (uri == null ||
@@ -19,7 +19,21 @@ final class Origin {
         (uri.path.isNotEmpty && uri.path != '/')) {
       return null;
     }
-    return Origin._(Uri(scheme: uri.scheme, host: uri.host, port: uri.port));
+    final port = _portOf(uri);
+    if (port == null) return null;
+    return Origin._(Uri(scheme: uri.scheme, host: uri.host, port: port));
+  }
+
+  /// [uri]'s port, or null when it is outside 1 to 65535. Reading a port
+  /// too big for an int throws, and that throw is not let out of [parse].
+  static int? _portOf(Uri uri) {
+    final int port;
+    try {
+      port = uri.port;
+    } on FormatException {
+      return null;
+    }
+    return port >= 1 && port <= 65535 ? port : null;
   }
 
   final Uri value;

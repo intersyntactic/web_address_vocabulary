@@ -102,6 +102,10 @@ void main() {
         () => decodeOrigin('https://a.example/download?$secret'),
         'origin: not an origin',
       ),
+      'origin with a port too big to read': (
+        () => decodeOrigin('https://secret.example:99999999999999999999'),
+        'origin: not an origin',
+      ),
       'web path climbing out': (
         () => decodeWebPath('/../download?$secret'),
         'path: not a web path',
@@ -113,6 +117,13 @@ void main() {
       'origin inside an address prefix': (
         () => decodeAddressPrefix({
           'origin': 'https://a.example/download?$secret',
+          'pathPrefix': '/a/',
+        }),
+        'addressPrefix.origin: not an origin',
+      ),
+      'a port too big to read inside an address prefix': (
+        () => decodeAddressPrefix({
+          'origin': 'https://secret.example:99999999999999999999',
           'pathPrefix': '/a/',
         }),
         'addressPrefix.origin: not an origin',
