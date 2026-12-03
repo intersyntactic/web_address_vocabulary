@@ -102,6 +102,10 @@ void main() {
         () => decodeOrigin('https://a.example/download?$secret'),
         'origin: not an origin',
       ),
+      'origin with a port too big to read': (
+        () => decodeOrigin('https://secret.example:99999999999999999999'),
+        'origin: not an origin',
+      ),
       'web path climbing out': (
         () => decodeWebPath('/../download?$secret'),
         'path: not a web path',

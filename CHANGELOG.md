@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.4
+
+- `Origin.parse` returns null for a port too big for an int, instead of
+  throwing the `FormatException` that reading `Uri.port` raises. That
+  exception escaped `decodeOrigin` and `decodeAddressPrefix` without
+  their `origin: not an origin` message, and carried the port's digits
+  as its source.
+- `Origin.parse` returns null for a port outside 1 to 65535. It accepted
+  `:0` and `:65536` and up, which name no site.
+
 ## 0.1.3
 
 - No decoder repeats the sender's text in its `FormatException`; the
