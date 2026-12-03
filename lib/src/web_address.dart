@@ -24,8 +24,11 @@ final class Origin {
     return Origin._(Uri(scheme: uri.scheme, host: uri.host, port: port));
   }
 
-  /// [uri]'s port, or null when it is outside 1 to 65535. Reading a port
-  /// too big for an int throws, and that throw is not let out of [parse].
+  /// [uri]'s port, or null when it is outside 1 to 65535. `Uri.tryParse`
+  /// checks a port only for input it has to normalise (an uppercase host,
+  /// an IPv6 host, `:+80`); for input already in normal form it keeps the
+  /// digits unread, and `Uri.port` throws on one too big for an int. That
+  /// throw is not let out of [parse].
   static int? _portOf(Uri uri) {
     final int port;
     try {

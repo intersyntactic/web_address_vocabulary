@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.5
+
+- Every decoder reads through one boundary: an exception thrown below this
+  package while decoding (by the SDK's `Uri`, or by a parser here) leaves
+  as a refusal of the field being read, `<field>: not readable`, with no
+  source. Such an exception can repeat the input it read, and 0.1.3 and
+  0.1.4 each closed one way it got out; this closes the rest. An `Error`
+  is a bug and still surfaces as it is. What is accepted is unchanged.
+
 ## 0.1.4
 
 - `Origin.parse` returns null for a port too big for an int, instead of

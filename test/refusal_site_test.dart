@@ -32,18 +32,55 @@ final class _FormatExceptionFinder extends RecursiveAstVisitor<void> {
 
   @override
   void visitSimpleIdentifier(SimpleIdentifier node) {
-    if (node.name == 'FormatException') _record(node);
+    // A constructor's own name and a `[Name]` doc reference build nothing.
+    final declares = switch (node.parent) {
+      ConstructorDeclaration(:final typeName) => typeName == node,
+      CommentReference() => true,
+      _ => false,
+    };
+    if (_built.contains(node.name) && !declares) _record(node);
     super.visitSimpleIdentifier(node);
   }
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
-    if (node.constructorName.type.name.lexeme == 'FormatException') {
+    if (_built.contains(node.constructorName.type.name.lexeme)) {
       _record(node);
     }
     super.visitInstanceCreationExpression(node);
   }
 }
+
+/// The exception classes whose construction is counted: the SDK's, and the
+/// private subclass `_refused` builds.
+const _built = {'FormatException', '_Refusal'};
+
+/// The public `decode*` functions in [source] whose body is not exactly
+/// `_readAt(field, ...)`, the one boundary that keeps an exception from
+/// below this package from leaving a decoder with its input.
+List<String> decodersOutsideTheBoundary(String source) => [
+  for (final declaration in parseString(
+    content: source,
+    throwIfDiagnostics: false,
+  ).unit.declarations.whereType<FunctionDeclaration>())
+    if (declaration.name.lexeme.startsWith('decode') &&
+        !_isReadAtField(declaration.functionExpression.body))
+      declaration.name.lexeme,
+];
+
+bool _isReadAtField(FunctionBody body) => switch (body) {
+  ExpressionFunctionBody(
+    expression: MethodInvocation(
+      target: null,
+      methodName: SimpleIdentifier(name: '_readAt'),
+      argumentList: ArgumentList(
+        arguments: [SimpleIdentifier(name: 'field'), FunctionExpression()],
+      ),
+    ),
+  ) =>
+    true,
+  _ => false,
+};
 
 /// Every way [source] could put a value into a refusal's message, as its
 /// source text: an interpolation of anything but `field` (inside
@@ -126,8 +163,13 @@ void main() {
         r() {
           try {} on FormatException {}
         }
+        /// Not a [FormatException] site, nor a [_Refusal] one.
+        final class _Refusal extends FormatException {
+          const _Refusal(super.message);
+        }
+        u() => _Refusal('g');
       '''),
-      ['<outside a function>', 'p', 'q'],
+      ['<outside a function>', 'p', 'q', 'u'],
     );
   });
 
@@ -158,6 +200,30 @@ void main() {
         r'${raw.length}',
       ]),
     );
+  });
+
+  test('a decoder outside the boundary is found', () {
+    expect(
+      decodersOutsideTheBoundary('''
+        Origin decodeA(Object? json, [String field = 'a']) =>
+            _readAt(field, () => parse(json));
+        Origin decodeB(Object? json, [String field = 'b']) => parse(json);
+        Origin decodeC(Object? json, [String field = 'c']) {
+          return _readAt(field, () => parse(json));
+        }
+        Origin decodeD(Object? json, [String field = 'd']) =>
+            _readAt('d', () => parse(json));
+        Origin decodeE(Object? json, [String field = 'e']) =>
+            other._readAt(field, () => parse(json));
+        Object? encodeA(Origin o) => o;
+      '''),
+      ['decodeB', 'decodeC', 'decodeD', 'decodeE'],
+    );
+  });
+
+  test('every decoder in wire.dart reads through _readAt', () {
+    final source = File('lib/src/wire.dart').readAsStringSync();
+    expect(decodersOutsideTheBoundary(source), isEmpty);
   });
 
   test('wire.dart puts no value into a refusal message', () {
