@@ -58,15 +58,26 @@ const _built = {'FormatException', '_Refusal'};
 /// The public `decode*` functions in [source] whose body is not exactly
 /// `_readAt(field, ...)`, the one boundary that keeps an exception from
 /// below this package from leaving a decoder with its input.
-List<String> decodersOutsideTheBoundary(String source) => [
-  for (final declaration in parseString(
-    content: source,
-    throwIfDiagnostics: false,
-  ).unit.declarations.whereType<FunctionDeclaration>())
-    if (declaration.name.lexeme.startsWith('decode') &&
-        !_isReadAtField(declaration.functionExpression.body))
-      declaration.name.lexeme,
-];
+///
+/// Also every decoder it examined, so a scan that found none can't pass.
+({List<String> examined, List<String> outside}) decodersOutsideTheBoundary(
+  String source,
+) {
+  final decoders = [
+    for (final declaration in parseString(
+      content: source,
+      throwIfDiagnostics: false,
+    ).unit.declarations.whereType<FunctionDeclaration>())
+      if (declaration.name.lexeme.startsWith('decode')) declaration,
+  ];
+  return (
+    examined: [for (final d in decoders) d.name.lexeme],
+    outside: [
+      for (final d in decoders)
+        if (!_isReadAtField(d.functionExpression.body)) d.name.lexeme,
+    ],
+  );
+}
 
 bool _isReadAtField(FunctionBody body) => switch (body) {
   ExpressionFunctionBody(
@@ -203,8 +214,7 @@ void main() {
   });
 
   test('a decoder outside the boundary is found', () {
-    expect(
-      decodersOutsideTheBoundary('''
+    final (:examined, :outside) = decodersOutsideTheBoundary('''
         Origin decodeA(Object? json, [String field = 'a']) =>
             _readAt(field, () => parse(json));
         Origin decodeB(Object? json, [String field = 'b']) => parse(json);
@@ -216,14 +226,22 @@ void main() {
         Origin decodeE(Object? json, [String field = 'e']) =>
             other._readAt(field, () => parse(json));
         Object? encodeA(Origin o) => o;
-      '''),
-      ['decodeB', 'decodeC', 'decodeD', 'decodeE'],
-    );
+      ''');
+    expect(examined, ['decodeA', 'decodeB', 'decodeC', 'decodeD', 'decodeE']);
+    expect(outside, ['decodeB', 'decodeC', 'decodeD', 'decodeE']);
   });
 
   test('every decoder in wire.dart reads through _readAt', () {
-    final source = File('lib/src/wire.dart').readAsStringSync();
-    expect(decodersOutsideTheBoundary(source), isEmpty);
+    final (:examined, :outside) = decodersOutsideTheBoundary(
+      File('lib/src/wire.dart').readAsStringSync(),
+    );
+    expect(examined, [
+      'decodeOrigin',
+      'decodeWebPath',
+      'decodePathPrefix',
+      'decodeAddressPrefix',
+    ]);
+    expect(outside, isEmpty);
   });
 
   test('wire.dart puts no value into a refusal message', () {
