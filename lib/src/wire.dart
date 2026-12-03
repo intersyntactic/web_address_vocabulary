@@ -16,16 +16,17 @@ final class _Refusal extends FormatException {
 /// parser here) can throw something that repeats the input it read: a
 /// [FormatException]'s source, or an [ArgumentError]'s value, which is
 /// thrown for a bug as readily as for bad input. So anything thrown but
-/// this file's own refusals leaves as a refusal of [field], keeping only
-/// the stack trace, which holds no input. Every public decoder reads
-/// through here, which is what guarantees it.
+/// this file's own refusals leaves as a refusal of [field], carrying
+/// nothing of what was thrown, not even its stack trace, which the thrower
+/// chose. Every public decoder reads through here, which is what
+/// guarantees it.
 T _readAt<T>(String field, T Function() read) {
   try {
     return read();
   } on _Refusal {
     rethrow;
-  } on Object catch (_, stackTrace) {
-    Error.throwWithStackTrace(_refused(field, 'not readable'), stackTrace);
+  } on Object {
+    throw _refused(field, 'not readable');
   }
 }
 

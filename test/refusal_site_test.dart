@@ -128,6 +128,13 @@ final class _LeakyParts extends RecursiveAstVisitor<void> {
   void visitMethodInvocation(MethodInvocation node) {
     if (node.methodName.name == '_refused') {
       final arguments = node.argumentList.arguments;
+      // The field is `field` itself, or a string whose interpolations the
+      // visitor above already holds to `field`.
+      final fieldIsField = switch (arguments) {
+        [SimpleIdentifier(name: 'field'), _] => true,
+        [StringLiteral(), _] => true,
+        _ => false,
+      };
       final literal = switch (arguments) {
         [_, SimpleStringLiteral()] => true,
         [_, AdjacentStrings(:final strings)] => strings.every(
@@ -135,7 +142,7 @@ final class _LeakyParts extends RecursiveAstVisitor<void> {
         ),
         _ => false,
       };
-      if (!literal) found.add(node.toSource());
+      if (!fieldIsField || !literal) found.add(node.toSource());
     }
     super.visitMethodInvocation(node);
   }
@@ -198,6 +205,7 @@ void main() {
           _refused(field, what);
           _refused('$raw', 'plain');
           _refused(field, 'a ' 'b $raw');
+          _refused(raw, 'plain');
           final s = 'echo ${raw.length}';
         }
       '''),
@@ -208,6 +216,7 @@ void main() {
         r'$raw',
         r'$raw',
         "_refused(field, 'a ' 'b \$raw')",
+        "_refused(raw, 'plain')",
         r'${raw.length}',
       ]),
     );

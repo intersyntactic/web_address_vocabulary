@@ -4,11 +4,11 @@
 
 - Every decoder reads through one boundary: anything thrown below this
   package while decoding (by the SDK's `Uri`, or by a parser here) leaves
-  as a refusal of the field being read, `<field>: not readable`, with no
-  source and the original stack trace. What was thrown can repeat the
-  input it read (a `FormatException`'s source, an `ArgumentError`'s
-  value), and 0.1.3 and 0.1.4 each closed one way it got out; this closes
-  the rest. What is accepted is unchanged.
+  as a refusal of the field being read, `<field>: not readable`, carrying
+  nothing of what was thrown: no source, no stack trace. What was thrown
+  can repeat the input it read (a `FormatException`'s source, an
+  `ArgumentError`'s value), and 0.1.3 and 0.1.4 each closed one way it got
+  out; this closes the rest. What is accepted is unchanged.
 
 ## 0.1.4
 

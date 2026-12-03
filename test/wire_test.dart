@@ -27,6 +27,16 @@ final class _ThrowingMap extends MapBase<String, Object?> {
   Object? remove(Object? key) => fail();
 }
 
+/// The [FormatException] [decode] throws, with the stack trace it carries.
+(FormatException, StackTrace) _refusalOf(void Function() decode) {
+  try {
+    decode();
+  } on FormatException catch (refusal, stackTrace) {
+    return (refusal, stackTrace);
+  }
+  fail('decoded without a refusal');
+}
+
 /// An exception that is neither a [FormatException] nor an [Error].
 final class _OtherException implements Exception {
   _OtherException(this.text);
@@ -194,22 +204,21 @@ void main() {
       'an ArgumentError naming the value': () =>
           throw ArgumentError.value(secret),
       'a StateError': () => throw StateError(secret),
+      'an Error with a stack trace that names the value': () =>
+          Error.throwWithStackTrace(
+            StateError(secret),
+            StackTrace.fromString(secret),
+          ),
     };
     for (final MapEntry(key: name, value: fail) in failures.entries) {
       test(name, () {
-        expect(
+        final (refusal, stackTrace) = _refusalOf(
           () => decodeAddressPrefix(_ThrowingMap(fail)),
-          throwsA(
-            isA<FormatException>()
-                .having(
-                  (e) => e.message,
-                  'message',
-                  'addressPrefix: not readable',
-                )
-                .having((e) => e.source, 'source', isNull)
-                .having((e) => '$e', 'toString', isNot(contains('SECRET'))),
-          ),
         );
+        expect(refusal.message, 'addressPrefix: not readable');
+        expect(refusal.source, isNull);
+        expect('$refusal', isNot(contains('SECRET')));
+        expect('$stackTrace', isNot(contains('SECRET')));
       });
     }
   });
