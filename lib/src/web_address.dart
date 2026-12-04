@@ -1,3 +1,5 @@
+import 'url_host.dart';
+
 /// An http(s) site a request may be sent to: scheme, host and
 /// port only, with no path, query, fragment or credentials. A rule grants
 /// or denies by comparing one of these with `==`, so naming a site covers
@@ -6,38 +8,34 @@ final class Origin {
   const Origin._(this.value);
 
   /// [raw] as an http(s) site, such as `https://api.example.com`, or null
-  /// when it is not one, carries a path, query, fragment or credentials,
-  /// or names a port outside 1 to 65535.
+  /// when it is not one: it carries a path, query, fragment or
+  /// credentials, its port is not decimal digits from 1 to 65535, or
+  /// [canonicalHost] refuses its host. The host is kept in the URL
+  /// Standard's serialisation, so every spelling of one site is one
+  /// [Origin]: `https://0x7f.1` is `https://127.0.0.1`.
   static Origin? parse(String raw) {
-    final uri = Uri.tryParse(raw.trim());
-    if (uri == null ||
-        !(uri.scheme == 'http' || uri.scheme == 'https') ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        (uri.path.isNotEmpty && uri.path != '/')) {
+    final shape = _shape.firstMatch(raw.trim());
+    if (shape == null) return null;
+    final scheme = shape.group(1)!.toLowerCase();
+    final host = canonicalHost(shape.group(2)!);
+    final digits = shape.group(3) ?? '';
+    // An empty port is the scheme's; one too long for an int reads as null.
+    final port = digits.isEmpty
+        ? (scheme == 'https' ? 443 : 80)
+        : int.tryParse(digits);
+    if (host == null || port == null || port < 1 || port > 65535) {
       return null;
     }
-    final port = _portOf(uri);
-    if (port == null) return null;
-    return Origin._(Uri(scheme: uri.scheme, host: uri.host, port: port));
+    return Origin._(Uri(scheme: scheme, host: host, port: port));
   }
 
-  /// [uri]'s port, or null when it is outside 1 to 65535. `Uri.tryParse`
-  /// checks a port only for input it has to normalise (an uppercase host,
-  /// an IPv6 host, `:+80`); for input already in normal form it keeps the
-  /// digits unread, and `Uri.port` throws on one too big for an int. That
-  /// throw is not let out of [parse].
-  static int? _portOf(Uri uri) {
-    final int port;
-    try {
-      port = uri.port;
-    } on FormatException {
-      return null;
-    }
-    return port >= 1 && port <= 65535 ? port : null;
-  }
+  /// All an origin may be written as, and its three parts: `http` or
+  /// `https`, `://`, an empty `@` at most, a host (an IPv6 address in
+  /// brackets), a port of decimal digits, and a `/` at most.
+  static final _shape = RegExp(
+    r'^(https?)://@?(\[[^\]\s]*\]|[^/\\?#@\[\]:\s]+)(?::([0-9]*))?/?$',
+    caseSensitive: false,
+  );
 
   final Uri value;
 

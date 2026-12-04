@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.0
+
+Breaking: `Origin`'s `==` now compares canonical hosts, and `Origin.parse`
+refuses hosts and ports it used to accept. Move to `^0.2.0`.
+
+- `Origin` keeps its host in the URL Standard's serialisation, so every
+  spelling of one site is one `Origin`: `https://0x7f.1`, `https://127.1`
+  and `https://2130706433` are all `https://127.0.0.1`, and
+  `https://[0:0::1]` is `https://[::1]`. A rule that denies by `==` can no
+  longer be passed by respelling the address.
+- `Origin.parse` returns null for a host the standard's host parser fails
+  (`https://1.2.3.999`, an IPv6 zone, IPvFuture), and for a domain other
+  than dot-separated labels of ASCII letters, digits, `-` and `_` (a
+  space, a stray `%`, `a!b`, an empty label, a trailing dot). A trailing
+  dot reaches the same machine under a second origin, so a rule denying
+  `http://localhost` would miss `http://localhost.`; an IPv4 address may
+  still end in one, which the standard drops. A non-ASCII domain
+  (`café.example`) is refused; write it in its `xn--` form.
+- `Origin.parse` returns null for a port that isn't decimal digits, which
+  the standard fails and `Uri` read anyway: `:+80`, `:0x1BB` (as 443),
+  `: 80`, `:80 `.
+- Tested against web-platform-tests' `urltestdata.json`: `Origin.parse`
+  accepts none of the standard's http(s) failures, and every host it
+  accepts is the standard's.
+
 ## 0.1.5
 
 - Every decoder reads through one boundary: anything thrown below this

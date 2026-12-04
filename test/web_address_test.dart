@@ -1,5 +1,46 @@
+import 'dart:math';
+
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart';
 import 'package:test/test.dart';
+
+/// Characters that mean something to a host or port, plus some that a
+/// decoder or a number parser could trip on.
+const _fuzzAlphabet = [
+  'a',
+  'Z',
+  '0',
+  '7',
+  '9',
+  'x',
+  'f',
+  '.',
+  ':',
+  '[',
+  ']',
+  '%',
+  '%2',
+  '%zz',
+  '%41',
+  '%FF',
+  '@',
+  '/',
+  '\\',
+  '+',
+  '-',
+  '_',
+  ' ',
+  '\t',
+  ' ',
+  'é',
+  '％',
+  '０',
+  '。',
+  '::',
+  '255',
+  '0x',
+  '99999999999999999999',
+  '\u{1F4A9}',
+];
 
 void main() {
   group('Origin.parse', () {
@@ -9,6 +50,80 @@ void main() {
       expect(Origin.parse('https://a.example')?.value.port, 443);
       expect(Origin.parse('http://a.example')?.value.port, 80);
       expect(Origin.parse('https://a.example:')?.value.port, 443);
+    });
+
+    test('refuses a port that is not decimal digits, though Uri reads it', () {
+      for (final raw in [
+        'https://a.example:+80',
+        'https://a.example:0x1BB/',
+        'http://a.example:0x50/',
+        'https://a.example:0x00000050/',
+        'https://a.example: 80/',
+        'https://a.example:80 /',
+        'https://a.example:\t80/',
+        'https://a.example:80\n/',
+        'https://a.example: 80/',
+      ]) {
+        expect(Origin.parse(raw), isNull, reason: raw);
+      }
+      expect(Origin.parse('https://a.example:0443')?.value.port, 443);
+    });
+
+    test('canonicalises every spelling of one site to one Origin', () {
+      final loopback = Origin.parse('https://127.0.0.1');
+      for (final raw in [
+        'https://0x7f.1',
+        'https://127.1',
+        'https://2130706433',
+        'https://0177.0.0.1',
+      ]) {
+        expect(Origin.parse(raw), loopback, reason: raw);
+      }
+      // Above 2^31, where 32-bit shifts on the web would wrap.
+      expect(
+        Origin.parse('https://0xffffffff'),
+        Origin.parse('https://255.255.255.255'),
+      );
+      expect(
+        Origin.parse('https://3232235777'),
+        Origin.parse('https://192.168.1.1'),
+      );
+      expect(Origin.parse('https://[0:0::1]'), Origin.parse('https://[::1]'));
+      expect(
+        Origin.parse('https://A.Example'),
+        Origin.parse('https://a.example'),
+      );
+      expect(
+        Origin.parse('https://1.2.3.4.'),
+        Origin.parse('https://1.2.3.4'),
+      );
+    });
+
+    test('refuses a domain with a trailing dot, another name for it', () {
+      expect(Origin.parse('https://a.example.'), isNull);
+      expect(Origin.parse('http://localhost.'), isNull);
+      expect(Origin.parse('http://localhost.:8080'), isNull);
+    });
+
+    test('reads a host of a million digits in linear time', () {
+      final watch = Stopwatch()..start();
+      expect(Origin.parse('https://${'9' * 1000000}'), isNull);
+      expect(
+        Origin.parse('https://${'0' * 1000000}1'),
+        Origin.parse('https://0.0.0.1'),
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
+    test('never throws, whatever the host and port', () {
+      final random = Random(20261203);
+      for (var i = 0; i < 20000; i++) {
+        String pick() => _fuzzAlphabet[random.nextInt(_fuzzAlphabet.length)];
+        final host = List.generate(1 + random.nextInt(8), (_) => pick()).join();
+        final port = random.nextBool() ? ':${pick()}${pick()}' : '';
+        final raw = 'http${random.nextBool() ? 's' : ''}://$host$port';
+        expect(() => Origin.parse(raw), returnsNormally, reason: raw);
+      }
     });
 
     test('refuses a port outside 1 to 65535 with null, never a throw', () {
