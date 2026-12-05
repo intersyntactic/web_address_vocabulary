@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0
+
+Breaking: every decoder takes a checked_json `JsonValue` and no field name.
+Move to `^0.3.0` and `checked_json: ^0.6.0`.
+
+- `decodeOrigin`, `decodeWebPath`, `decodePathPrefix` and
+  `decodeAddressPrefix` take the `JsonValue` they read. Their `field`
+  parameter is gone: a refusal names the path the read took to the value
+  (`json.path`), which only code can build, so no caller can put the
+  sender's text into one. Read a field with `r.value('origin')` inside
+  `strictly`; a plain value goes through `JsonValue.parse(x)`, whose
+  path starts empty, so a refusal names only the steps read from there.
+- A refusal is a `JsonFieldException` in checked_json's wording:
+  `` `grant.origin` is not an origin `` where it said
+  `grant.origin: not an origin`.
+- `decodeAddressPrefix` refuses an unexpected key by count, never by name.
+- Anything thrown below a decoder still leaves as a refusal of the value
+  being read, carrying nothing of what was thrown.
+
 ## 0.2.1
 
 - `HttpsOrigin`: an `Origin` whose scheme is https, for a site a secret or

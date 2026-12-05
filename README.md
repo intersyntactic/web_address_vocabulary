@@ -17,8 +17,9 @@ depends on nothing but `dart:core`.
 - `AddressPrefix`: an `Origin` and a `PathPrefix` on it, such as where a
   trajectory's replies go or how far a fetch grant reaches.
 
-Each has an `encodeX` / `decodeX` pair. A decode throws a
-`FormatException` naming the field. An `AddressPrefix` is
+Each has an `encodeX` / `decodeX` pair. A decode takes the checked_json
+`JsonValue` it reads and throws a `JsonFieldException` naming the path the
+read took to it (`grant.to[2]`), never the value. An `AddressPrefix` is
 `{"origin": "https://…", "pathPrefix": "/…/"}`.
 
 `is_effects` re-exports all of this, so its `AddressPrefix` and this one
