@@ -336,4 +336,47 @@ void main() {
       );
     });
   });
+
+  group('HttpsOrigin', () {
+    test('of keeps an https origin and refuses an http one', () {
+      final https = Origin.parse('https://a.example')!;
+      expect(HttpsOrigin.of(https)?.origin, https);
+      expect(HttpsOrigin.of(Origin.parse('http://a.example')!), isNull);
+    });
+
+    test('parse reads an https site in any spelling Origin accepts', () {
+      expect(
+        HttpsOrigin.parse('HTTPS://0x7f.1:443/'),
+        HttpsOrigin.parse('https://127.0.0.1'),
+      );
+      expect(HttpsOrigin.parse('https://127.0.0.1'), isNotNull);
+    });
+
+    test('parse refuses http, and anything Origin refuses', () {
+      for (final raw in [
+        'http://a.example',
+        'https://a.example/path',
+        'https://localhost.',
+        'ftp://a.example',
+        '',
+      ]) {
+        expect(HttpsOrigin.parse(raw), isNull, reason: raw);
+      }
+    });
+
+    test('is equal by its origin, and never to a plain Origin', () {
+      final origin = Origin.parse('https://a.example')!;
+      final a = HttpsOrigin.of(origin)!;
+      expect(a, HttpsOrigin.parse('https://a.example:443'));
+      expect(a.hashCode, HttpsOrigin.parse('https://a.example')!.hashCode);
+      expect(a, isNot(HttpsOrigin.parse('https://b.example')));
+      expect(a == (origin as Object), isFalse);
+      expect((origin as Object) == a, isFalse);
+      expect({a}.contains(HttpsOrigin.of(origin)), isTrue);
+    });
+
+    test('writes itself as its origin does', () {
+      expect('${HttpsOrigin.parse('https://a.example')}', 'https://a.example');
+    });
+  });
 }

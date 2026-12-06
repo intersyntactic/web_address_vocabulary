@@ -49,6 +49,40 @@ final class Origin {
   String toString() => value.toString();
 }
 
+/// An [Origin] whose scheme is https, for a site a secret or a token may
+/// travel to.
+final class HttpsOrigin {
+  const HttpsOrigin._(this.origin);
+
+  /// [origin] as an https site, or null when its scheme is http.
+  static HttpsOrigin? of(Origin origin) =>
+      origin.value.isScheme('https') ? HttpsOrigin._(origin) : null;
+
+  /// [raw] read by [Origin.parse] and then [of]: null unless it is an https
+  /// site.
+  static HttpsOrigin? parse(String raw) => switch (Origin.parse(raw)) {
+    final Origin origin => of(origin),
+    null => null,
+  };
+
+  /// The site as a plain [Origin], to connect to or to write down.
+  final Origin origin;
+
+  /// Equal to another [HttpsOrigin] whose [origin] is equal, and never to a
+  /// plain [Origin], so equality stays symmetric. A `Set<HttpsOrigin>` asked
+  /// whether it contains a plain [Origin] always answers false: narrow it
+  /// with [of] first.
+  @override
+  bool operator ==(Object other) =>
+      other is HttpsOrigin && other.origin == origin;
+
+  @override
+  int get hashCode => origin.hashCode;
+
+  @override
+  String toString() => origin.toString();
+}
+
 /// A path appended to an [Origin]'s address, never able to change which
 /// site is reached: `@evil.example` after `https://a.example` would be a
 /// login to `evil.example` if a path could carry an authority of its own.
