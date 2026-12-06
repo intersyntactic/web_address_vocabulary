@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- `HttpsOrigin`: an `Origin` whose scheme is https, for a site a secret or
+  a token may travel to. `HttpsOrigin.of(origin)` and
+  `HttpsOrigin.parse(raw)` return null for anything else; `.origin` gives
+  the plain `Origin` back. It is equal only to another `HttpsOrigin`, so a
+  `Set<HttpsOrigin>` asked about a plain `Origin` answers false: narrow
+  with `of` first. Nothing existing changes.
+
 ## 0.2.0
 
 Breaking: `Origin`'s `==` now compares canonical hosts, and `Origin.parse`
