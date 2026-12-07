@@ -42,9 +42,13 @@ final class _RefusalFinder extends RecursiveAstVisitor<void> {
     super.visitSimpleIdentifier(node);
   }
 
+  // Unresolved, `const JsonFieldException.at(...)` reads the class as an
+  // import prefix and `at` as the type, so the prefix is checked too.
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
-    if (_built.contains(node.constructorName.type.name.lexeme)) {
+    final type = node.constructorName.type;
+    if (_built.contains(type.name.lexeme) ||
+        _built.contains(type.importPrefix?.name.lexeme)) {
       _record(node);
     }
     super.visitInstanceCreationExpression(node);
@@ -69,9 +73,10 @@ const _wantedAt = {'asParsed': 1, 'at': 1};
 const _boundary = {'readOrRefuse', 'parsedOrRefuse'};
 
 /// Every call in [source] that hands a refusal a phrase that is not a
-/// plain string literal, as its source text. Inside the boundary's own
-/// functions the phrase may be its `wanted` parameter's `phrase`.
-List<String> wantedNotLiteral(String source) {
+/// plain string literal, or a `JsonFieldException.at` whose path is not
+/// `json.path`, as its source text. Inside the boundary's own functions
+/// the phrase may be its `wanted` parameter's `phrase`.
+List<String> refusalArgumentsNotChosenByCode(String source) {
   final found = <String>[];
   _parse(source).accept(_WantedFinder(found));
   return found;
@@ -106,7 +111,19 @@ final class _WantedFinder extends RecursiveAstVisitor<void> {
               passedOn,
             _ => false,
           };
-      if (!ok) found.add(node.toSource());
+      // The path a refusal names is the value's own, never one extended
+      // with a key the code was handed.
+      final pathOk =
+          node.methodName.name != 'at' ||
+          switch (arguments.firstOrNull) {
+            PrefixedIdentifier(
+              prefix: SimpleIdentifier(name: 'json'),
+              identifier: SimpleIdentifier(name: 'path'),
+            ) =>
+              true,
+            _ => false,
+          };
+      if (!ok || !pathOk) found.add(node.toSource());
     }
     super.visitMethodInvocation(node);
   }
@@ -171,14 +188,24 @@ void main() {
     expect(
       refusalBuilders('''
         import 'dart:core' as core;
+        import 'package:checked_json/checked_json.dart' as checked;
         f() => FormatException('a');
         g() => new FormatException('b');
         h() => const FormatException('c');
         var top = FormatException('d');
         final t = FormatException.new;
         p() => core.FormatException('e');
+        pn() => new core.FormatException('e');
+        pc() => const core.FormatException('e');
         i() => JsonFieldException.at(path, 'x');
+        n() => new JsonFieldException.at(path, 'x');
+        c() => const JsonFieldException.at(path, 'x');
+        k() => checked.JsonFieldException.at(path, 'x');
+        kn() => new checked.JsonFieldException.at(path, 'x');
+        kc() => const checked.JsonFieldException.at(path, 'x');
+        e() => const FormatException.new('x');
         final u = JsonFieldException.at;
+        final w = checked.JsonFieldException.at;
         // FormatException( in a comment
         final s = 'JsonFieldException(';
         r() {
@@ -194,15 +221,26 @@ void main() {
         '<outside a function>',
         '<outside a function>',
         'p',
+        'pn',
+        'pc',
         'i',
+        'n',
+        'c',
+        'k',
+        'kn',
+        'kc',
+        'e',
+        '<outside a function>',
         '<outside a function>',
       ],
     );
   });
 
-  test('a phrase that is not a literal is found', () {
-    expect(
-      wantedNotLiteral(r'''
+  test(
+    'a phrase that is not a literal, or a path not the value\'s, is found',
+    () {
+      expect(
+        refusalArgumentsNotChosenByCode(r'''
         T readOrRefuse<T>(JsonValue json, Kind wanted, T Function() read) =>
             throw JsonFieldException.at(json.path, wanted.phrase);
         T parsedOrRefuse<T>(JsonValue json, Kind wanted) =>
@@ -217,22 +255,28 @@ void main() {
           json.asParsed(Origin.parse, wanted.phrase);
           JsonFieldException.at(json.path, raw);
           JsonFieldException.at(json.path);
+          JsonFieldException.at(json.path.named(raw), 'plain');
+          JsonFieldException.at(other.path, 'plain');
         }
       '''),
-      unorderedEquals([
-        'json.asParsed(Origin.parse, raw)',
-        "json.asParsed(Origin.parse, 'not \$raw')",
-        'json.asParsed(Origin.parse, wanted.phrase)',
-        'JsonFieldException.at(json.path, raw)',
-        'JsonFieldException.at(json.path)',
-      ]),
-    );
-  });
+        unorderedEquals([
+          'json.asParsed(Origin.parse, raw)',
+          "json.asParsed(Origin.parse, 'not \$raw')",
+          'json.asParsed(Origin.parse, wanted.phrase)',
+          'JsonFieldException.at(json.path, raw)',
+          'JsonFieldException.at(json.path)',
+          "JsonFieldException.at(json.path.named(raw), 'plain')",
+          "JsonFieldException.at(other.path, 'plain')",
+        ]),
+      );
+    },
+  );
 
-  test('every refusal in lib/ is handed a literal phrase', () {
+  test('every refusal in lib/ is handed its value\'s path and a literal '
+      'phrase', () {
     expect([
       for (final file in _libFiles())
-        ...wantedNotLiteral(file.readAsStringSync()),
+        ...refusalArgumentsNotChosenByCode(file.readAsStringSync()),
     ], isEmpty);
   });
 
