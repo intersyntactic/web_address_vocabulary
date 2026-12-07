@@ -148,7 +148,7 @@ void main() {
 
     test('refuses a key it does not expect, without naming it', () {
       const key = 'https://a.example/download?tempauth=SECRET';
-      final (refusal, _) = _refusalOf(
+      expect(
         () => decodeAddressPrefix(
           _at('under', {
             'under': {
@@ -158,9 +158,10 @@ void main() {
             },
           }),
         ),
+        _refusal(
+          '`under` is not limited to the fields its decoder reads (1 more)',
+        ),
       );
-      expect(refusal, isA<JsonFieldException>());
-      expect('$refusal', isNot(contains('SECRET')));
     });
   });
 
@@ -245,9 +246,13 @@ void main() {
     for (final MapEntry(key: name, value: fail) in failures.entries) {
       test('$name, from a read', () {
         final (refusal, stackTrace) = _refusalOf(
-          () => readOrRefuse(_at('under', {'under': 1}), 'an address', fail),
+          () => readOrRefuse(
+            _at('under', {'under': 1}),
+            DecodedValueKind.addressPrefix,
+            fail,
+          ),
         );
-        expect(refusal.message, '`under` is not an address');
+        expect(refusal.message, '`under` is not an address prefix');
         expect(refusal.source, isNull);
         expect('$refusal', isNot(contains('SECRET')));
         expect('$stackTrace', isNot(contains('SECRET')));
@@ -258,10 +263,10 @@ void main() {
           () => parsedOrRefuse<Object>(
             _at('under', {'under': 'x'}),
             (_) => fail(),
-            'an address',
+            DecodedValueKind.addressPrefix,
           ),
         );
-        expect(refusal.message, '`under` is not an address');
+        expect(refusal.message, '`under` is not an address prefix');
         expect('$refusal', isNot(contains('SECRET')));
         expect('$stackTrace', isNot(contains('SECRET')));
       });

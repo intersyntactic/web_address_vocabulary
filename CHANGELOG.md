@@ -8,10 +8,12 @@ Move to `^0.3.0` and `checked_json: ^0.6.0`.
 - `decodeOrigin`, `decodeWebPath`, `decodePathPrefix` and
   `decodeAddressPrefix` take the `JsonValue` they read. Their `field`
   parameter is gone: a refusal names the path the read took to the value
-  (`json.path`), which only code can build, so no caller can put the
-  sender's text into one. Read a field with `r.value('origin')` inside
-  `strictly`; a plain value goes through `JsonValue.parse(x)`, whose
-  path starts empty, so a refusal names only the steps read from there.
+  (`json.path`), built from the keys and positions the reading code
+  used. Read a field by a literal key, `r.value('origin')` inside
+  `strictly`, never by a key the sender sent: an object keyed by the
+  sender is read with `decodedFields`, which names a field by position.
+  A plain value goes through `JsonValue.parse(x)`, whose path starts
+  empty, so a refusal names only the steps read from there.
 - A refusal is a `JsonFieldException` in checked_json's wording:
   `` `grant.origin` is not an origin `` where it said
   `grant.origin: not an origin`.

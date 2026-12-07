@@ -13,7 +13,7 @@ import 'package:test/test.dart';
 /// class name as an identifier; `new` and `const` name it as a type. A
 /// `catch` clause's `on JsonFieldException` builds nothing.
 List<String> refusalBuilders(String source) {
-  final unit = parseString(content: source, throwIfDiagnostics: false).unit;
+  final unit = _parse(source);
   final found = <String>[];
   unit.accept(_RefusalFinder(found));
   return found;
@@ -54,24 +54,26 @@ final class _RefusalFinder extends RecursiveAstVisitor<void> {
 /// The refusal classes whose construction is counted.
 const _built = {'FormatException', 'JsonFieldException'};
 
-/// The calls that put a `wanted` phrase into a refusal, and that phrase's
-/// position among their positional arguments.
-const _wantedAt = {
-  'readOrRefuse': 1,
-  'parsedOrRefuse': 2,
-  'asParsed': 1,
-  'at': 1,
-};
+/// [source] parsed, or a failure: a file that does not parse would
+/// otherwise be scanned as if it held nothing.
+CompilationUnit _parse(String source) =>
+    parseString(content: source, throwIfDiagnostics: true).unit;
+
+/// The checked_json calls that take a refusal's phrase as a `String`, and
+/// that phrase's position among their positional arguments. The
+/// boundary's own functions take a `DecodedValueKind`, so the type keeps
+/// their phrase to the enum's.
+const _wantedAt = {'asParsed': 1, 'at': 1};
+
+/// The boundary's functions, where the phrase may be `wanted.phrase`.
+const _boundary = {'readOrRefuse', 'parsedOrRefuse'};
 
 /// Every call in [source] that hands a refusal a phrase that is not a
 /// plain string literal, as its source text. Inside the boundary's own
-/// functions the phrase may be their `wanted` parameter, passed on.
+/// functions the phrase may be its `wanted` parameter's `phrase`.
 List<String> wantedNotLiteral(String source) {
   final found = <String>[];
-  parseString(
-    content: source,
-    throwIfDiagnostics: false,
-  ).unit.accept(_WantedFinder(found));
+  _parse(source).accept(_WantedFinder(found));
   return found;
 }
 
@@ -89,7 +91,7 @@ final class _WantedFinder extends RecursiveAstVisitor<void> {
           .thisOrAncestorOfType<FunctionDeclaration>()
           ?.name
           .lexeme;
-      final passedOn = _wantedAt.containsKey(enclosing);
+      final passedOn = _boundary.contains(enclosing);
       final ok =
           arguments.length > position &&
           switch (arguments[position]) {
@@ -97,7 +99,11 @@ final class _WantedFinder extends RecursiveAstVisitor<void> {
             AdjacentStrings(:final strings) => strings.every(
               (s) => s is SimpleStringLiteral,
             ),
-            SimpleIdentifier(name: 'wanted') => passedOn,
+            PrefixedIdentifier(
+              prefix: SimpleIdentifier(name: 'wanted'),
+              identifier: SimpleIdentifier(name: 'phrase'),
+            ) =>
+              passedOn,
             _ => false,
           };
       if (!ok) found.add(node.toSource());
@@ -116,10 +122,9 @@ final class _WantedFinder extends RecursiveAstVisitor<void> {
   String source,
 ) {
   final decoders = [
-    for (final declaration in parseString(
-      content: source,
-      throwIfDiagnostics: false,
-    ).unit.declarations.whereType<FunctionDeclaration>())
+    for (final declaration in _parse(
+      source,
+    ).declarations.whereType<FunctionDeclaration>())
       if (declaration.name.lexeme.startsWith('decode')) declaration,
   ];
   return (
@@ -198,27 +203,28 @@ void main() {
   test('a phrase that is not a literal is found', () {
     expect(
       wantedNotLiteral(r'''
-        T readOrRefuse<T>(JsonValue json, String wanted, T Function() read) =>
-            throw JsonFieldException.at(json.path, wanted);
+        T readOrRefuse<T>(JsonValue json, Kind wanted, T Function() read) =>
+            throw JsonFieldException.at(json.path, wanted.phrase);
+        T parsedOrRefuse<T>(JsonValue json, Kind wanted) =>
+            json.asParsed(Origin.parse, wanted.phrase);
         void ok(JsonValue json) {
-          readOrRefuse(json, 'an origin', () => 1);
-          parsedOrRefuse(json, Origin.parse, 'two ' 'parts');
-          json.asParsed(Origin.parse, 'plain');
+          json.asParsed(Origin.parse, 'two ' 'parts');
+          JsonFieldException.at(json.path, 'plain');
         }
-        void bad(JsonValue json, String raw, String wanted) {
-          readOrRefuse(json, raw, () => 1);
-          parsedOrRefuse(json, Origin.parse, 'not $raw');
-          json.asParsed(Origin.parse, wanted);
+        void bad(JsonValue json, String raw, Kind wanted) {
+          json.asParsed(Origin.parse, raw);
+          json.asParsed(Origin.parse, 'not $raw');
+          json.asParsed(Origin.parse, wanted.phrase);
           JsonFieldException.at(json.path, raw);
-          readOrRefuse(json);
+          JsonFieldException.at(json.path);
         }
       '''),
       unorderedEquals([
-        'readOrRefuse(json, raw, () => 1)',
-        "parsedOrRefuse(json, Origin.parse, 'not \$raw')",
-        'json.asParsed(Origin.parse, wanted)',
+        'json.asParsed(Origin.parse, raw)',
+        "json.asParsed(Origin.parse, 'not \$raw')",
+        'json.asParsed(Origin.parse, wanted.phrase)',
         'JsonFieldException.at(json.path, raw)',
-        'readOrRefuse(json)',
+        'JsonFieldException.at(json.path)',
       ]),
     );
   });

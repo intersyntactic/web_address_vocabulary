@@ -11,21 +11,21 @@ import 'web_address.dart';
 Object? encodeOrigin(Origin origin) => origin.value.toString();
 
 Origin decodeOrigin(JsonValue json) =>
-    parsedOrRefuse(json, Origin.parse, 'an origin');
+    parsedOrRefuse(json, Origin.parse, DecodedValueKind.origin);
 
 // WebPath
 
 Object? encodeWebPath(WebPath path) => path.value;
 
 WebPath decodeWebPath(JsonValue json) =>
-    parsedOrRefuse(json, WebPath.parse, 'a web path');
+    parsedOrRefuse(json, WebPath.parse, DecodedValueKind.webPath);
 
 // PathPrefix
 
 Object? encodePathPrefix(PathPrefix prefix) => prefix.value;
 
 PathPrefix decodePathPrefix(JsonValue json) =>
-    parsedOrRefuse(json, PathPrefix.parse, 'a path prefix');
+    parsedOrRefuse(json, PathPrefix.parse, DecodedValueKind.pathPrefix);
 
 // AddressPrefix
 
@@ -38,7 +38,7 @@ Object? encodeAddressPrefix(AddressPrefix prefix) => {
 /// name, since the keys are the sender's.
 AddressPrefix decodeAddressPrefix(JsonValue json) => readOrRefuse(
   json,
-  'an address prefix',
+  DecodedValueKind.addressPrefix,
   () => json.asObject().strictly(
     (r) => AddressPrefix.of(
       decodeOrigin(r.value('origin')),

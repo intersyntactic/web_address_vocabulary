@@ -2,7 +2,7 @@
 
 Web addresses as values that can't name somewhere other than where they
 were decided to go, with their JSON. It holds types and does nothing, and
-depends on nothing but `dart:core`.
+depends on nothing but `checked_json`, for reading that JSON.
 
 - `Origin`: an http(s) site, scheme, host and port only. `Origin.parse`
   returns null for anything carrying a path, query, fragment or
