@@ -16,8 +16,3 @@ dev_dependencies:
   analyzer: ^14.7.0
   lints: ^6.1.0
   test: ^1.25.0
-
-# Until checked_json 0.6.0 publishes. Remove before release.
-dependency_overrides:
-  checked_json:
-    path: ../../../tools/checked_json
