@@ -1,31 +1,14 @@
-import 'dart:collection';
 import 'dart:convert';
 
+import 'package:checked_json/checked_json.dart';
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart';
+import 'package:is_web_address_vocabulary/src/refusal_boundary.dart';
 import 'package:test/test.dart';
 
-/// A map whose every read calls [fail]: code below the decoder failing,
-/// with the sender's text in what it throws.
-final class _ThrowingMap extends MapBase<String, Object?> {
-  _ThrowingMap(this.fail);
-
-  final Never Function() fail;
-
-  @override
-  Object? operator [](Object? key) => fail();
-
-  @override
-  void operator []=(String key, Object? value) => fail();
-
-  @override
-  void clear() => fail();
-
-  @override
-  Iterable<String> get keys => fail();
-
-  @override
-  Object? remove(Object? key) => fail();
-}
+/// The field [key] of the object [text] decodes to, reached by a read, so
+/// its path is `key`.
+JsonValue _at(String key, Object? object) =>
+    JsonValue.decode(jsonEncode(object)).asObject().value(key);
 
 /// The [FormatException] [decode] throws, with the stack trace it carries.
 (FormatException, StackTrace) _refusalOf(void Function() decode) {
@@ -36,6 +19,12 @@ final class _ThrowingMap extends MapBase<String, Object?> {
   }
   fail('decoded without a refusal');
 }
+
+Matcher _refusal(String message) => throwsA(
+  isA<JsonFieldException>()
+      .having((e) => e.message, 'message', message)
+      .having((e) => e.source, 'source', isNull),
+);
 
 /// An exception that is neither a [FormatException] nor an [Error].
 final class _OtherException implements Exception {
@@ -51,28 +40,44 @@ void main() {
   group('Origin', () {
     test('round-trips', () {
       final origin = Origin.parse('https://api.example.com')!;
-      expect(decodeOrigin(encodeOrigin(origin)), origin);
+      expect(decodeOrigin(JsonValue.parse(encodeOrigin(origin))), origin);
     });
 
     test('refuses a non-origin string', () {
-      expect(() => decodeOrigin('not a url'), throwsFormatException);
+      expect(
+        () => decodeOrigin(JsonValue.parse('not a url')),
+        _refusal('the value is not an origin'),
+      );
+    });
+
+    test('refuses a value that is not a string', () {
+      expect(
+        () => decodeOrigin(_at('origin', {'origin': 3})),
+        _refusal('`origin` is not an origin'),
+      );
     });
   });
 
   group('WebPath', () {
     test('round-trips an ordinary path', () {
       final path = WebPath.parse('/a/b')!;
-      expect(decodeWebPath(encodeWebPath(path)), path);
+      expect(decodeWebPath(JsonValue.parse(encodeWebPath(path))), path);
     });
 
     test('round-trips root', () {
-      expect(decodeWebPath(encodeWebPath(WebPath.root)), WebPath.root);
+      expect(
+        decodeWebPath(JsonValue.parse(encodeWebPath(WebPath.root))),
+        WebPath.root,
+      );
     });
 
     test('refuses an unsafe path', () {
-      expect(() => decodeWebPath('/../x'), throwsFormatException);
-      expect(() => decodeWebPath('/@evil.example'), throwsFormatException);
-      expect(() => decodeWebPath('/a/%2e%2e/b'), throwsFormatException);
+      for (final unsafe in ['/../x', '/@evil.example', '/a/%2e%2e/b']) {
+        expect(
+          () => decodeWebPath(JsonValue.parse(unsafe)),
+          _refusal('the value is not a web path'),
+        );
+      }
     });
   });
 
@@ -80,118 +85,146 @@ void main() {
     test('round-trips as the bare string, as written', () {
       final prefix = PathPrefix.parse('/a/19:x/')!;
       expect(encodePathPrefix(prefix), '/a/19:x/');
-      expect(decodePathPrefix(encodePathPrefix(prefix)).value, '/a/19:x/');
+      expect(
+        decodePathPrefix(JsonValue.parse(encodePathPrefix(prefix))).value,
+        '/a/19:x/',
+      );
     });
 
     test('refuses one that is not a path prefix', () {
-      expect(() => decodePathPrefix('/a'), throwsFormatException);
-      expect(() => decodePathPrefix(3), throwsFormatException);
+      expect(
+        () => decodePathPrefix(JsonValue.parse('/a')),
+        _refusal('the value is not a path prefix'),
+      );
+      expect(
+        () => decodePathPrefix(JsonValue.parse(3)),
+        _refusal('the value is not a path prefix'),
+      );
     });
   });
 
   group('AddressPrefix', () {
-    test('round-trips through JSON', () {
+    test('round-trips through JSON text', () {
       final prefix = AddressPrefix.of(
         Origin.parse('https://graph.microsoft.com')!,
         PathPrefix.parse('/v1.0/drives/d/')!,
       );
       expect(
         decodeAddressPrefix(
-          jsonDecode(jsonEncode(encodeAddressPrefix(prefix))),
+          JsonValue.decode(jsonEncode(encodeAddressPrefix(prefix))),
         ),
         prefix,
       );
     });
 
-    test('refuses a missing or invalid part, naming it', () {
+    test('refuses a missing part, naming the whole path', () {
       expect(
-        () => decodeAddressPrefix({'origin': 'https://a.example'}),
-        throwsA(
-          isA<FormatException>().having(
-            (e) => e.message,
-            'message',
-            contains('addressPrefix.pathPrefix'),
-          ),
+        () => decodeAddressPrefix(
+          _at('under', {
+            'under': {'origin': 'https://a.example'},
+          }),
         ),
-      );
-      expect(
-        () =>
-            decodeAddressPrefix({'origin': 'not a site', 'pathPrefix': '/a/'}),
-        throwsFormatException,
+        _refusal('`under.pathPrefix` is not present'),
       );
     });
 
-    test('refuses a key it does not expect, naming the object', () {
+    test('refuses an invalid part, naming the whole path', () {
       expect(
-        () => decodeAddressPrefix({
-          'origin': 'https://a.example',
-          'pathPrefix': '/a/',
-          'x': 1,
-        }),
-        throwsA(
-          isA<FormatException>().having(
-            (e) => e.message,
-            'message',
-            'addressPrefix: carries a key not expected here',
-          ),
+        () => decodeAddressPrefix(
+          _at('under', {
+            'under': {'origin': 'not a site', 'pathPrefix': '/a/'},
+          }),
+        ),
+        _refusal('`under.origin` is not an origin'),
+      );
+    });
+
+    test('refuses one that is not an object', () {
+      expect(
+        () => decodeAddressPrefix(_at('under', {'under': 'https://a/'})),
+        _refusal('`under` is not an object'),
+      );
+    });
+
+    test('refuses a key it does not expect, without naming it', () {
+      const key = 'https://a.example/download?tempauth=SECRET';
+      expect(
+        () => decodeAddressPrefix(
+          _at('under', {
+            'under': {
+              'origin': 'https://a.example',
+              'pathPrefix': '/a/',
+              key: 1,
+            },
+          }),
+        ),
+        _refusal(
+          '`under` is not limited to the fields its decoder reads (1 more)',
         ),
       );
     });
+  });
+
+  test('a refusal names a list element by its position', () {
+    final to = JsonValue.decode(
+      jsonEncode({
+        'to': ['https://a.example', 'not a site'],
+      }),
+    ).asObject().value('to').asList();
+    expect(
+      () => to.map(decodeOrigin).toList(),
+      _refusal('`to[1]` is not an origin'),
+    );
   });
 
   group('a refused value is never repeated in the error', () {
     const secret = 'tempauth=SECRET';
     final cases = <String, (Object? Function(), String)>{
       'origin with a query': (
-        () => decodeOrigin('https://a.example/download?$secret'),
-        'origin: not an origin',
+        () => decodeOrigin(
+          _at('origin', {'origin': 'https://a.example/download?$secret'}),
+        ),
+        '`origin` is not an origin',
       ),
       'origin with a port too big to read': (
-        () => decodeOrigin('https://secret.example:99999999999999999999'),
-        'origin: not an origin',
+        () => decodeOrigin(
+          _at('origin', {
+            'origin': 'https://secret.example:99999999999999999999',
+          }),
+        ),
+        '`origin` is not an origin',
       ),
       'web path climbing out': (
-        () => decodeWebPath('/../download?$secret'),
-        'path: not a web path',
+        () => decodeWebPath(_at('path', {'path': '/../download?$secret'})),
+        '`path` is not a web path',
       ),
       'path prefix with no trailing slash': (
-        () => decodePathPrefix('/download?$secret'),
-        'pathPrefix: not a path prefix',
+        () => decodePathPrefix(_at('p', {'p': '/download?$secret'})),
+        '`p` is not a path prefix',
       ),
       'origin inside an address prefix': (
-        () => decodeAddressPrefix({
-          'origin': 'https://a.example/download?$secret',
-          'pathPrefix': '/a/',
-        }),
-        'addressPrefix.origin: not an origin',
+        () => decodeAddressPrefix(
+          _at('under', {
+            'under': {
+              'origin': 'https://a.example/download?$secret',
+              'pathPrefix': '/a/',
+            },
+          }),
+        ),
+        '`under.origin` is not an origin',
       ),
-      'a port too big to read inside an address prefix': (
-        () => decodeAddressPrefix({
-          'origin': 'https://secret.example:99999999999999999999',
-          'pathPrefix': '/a/',
-        }),
-        'addressPrefix.origin: not an origin',
-      ),
-      'an unexpected key': (
-        () => decodeAddressPrefix({
-          'origin': 'https://a.example',
-          'pathPrefix': '/a/',
-          'https://a.example/download?$secret': 1,
-        }),
-        'addressPrefix: carries a key not expected here',
+      'a value read from a plain map': (
+        () => decodeAddressPrefix(
+          JsonValue.parse({
+            'origin': 'https://a.example/download?$secret',
+            'pathPrefix': '/a/',
+          }),
+        ),
+        '`origin` is not an origin',
       ),
     };
     for (final MapEntry(key: name, value: (decode, message)) in cases.entries) {
-      test(name, () {
-        expect(
-          decode,
-          throwsA(
-            isA<FormatException>()
-                .having((e) => e.message, 'message', message)
-                .having((e) => e.source, 'source', isNull),
-          ),
-        );
-      });
+      test(name, () => expect(decode, _refusal(message)));
     }
   });
 
@@ -211,12 +244,29 @@ void main() {
           ),
     };
     for (final MapEntry(key: name, value: fail) in failures.entries) {
-      test(name, () {
+      test('$name, from a read', () {
         final (refusal, stackTrace) = _refusalOf(
-          () => decodeAddressPrefix(_ThrowingMap(fail)),
+          () => readOrRefuse(
+            _at('under', {'under': 1}),
+            DecodedValueKind.addressPrefix,
+            fail,
+          ),
         );
-        expect(refusal.message, 'addressPrefix: not readable');
+        expect(refusal.message, '`under` is not an address prefix');
         expect(refusal.source, isNull);
+        expect('$refusal', isNot(contains('SECRET')));
+        expect('$stackTrace', isNot(contains('SECRET')));
+      });
+
+      test('$name, from a parser', () {
+        final (refusal, stackTrace) = _refusalOf(
+          () => parsedOrRefuse<Object>(
+            _at('under', {'under': 'x'}),
+            (_) => fail(),
+            DecodedValueKind.addressPrefix,
+          ),
+        );
+        expect(refusal.message, '`under` is not an address prefix');
         expect('$refusal', isNot(contains('SECRET')));
         expect('$stackTrace', isNot(contains('SECRET')));
       });
