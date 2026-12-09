@@ -5,10 +5,11 @@ import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart';
 import 'package:is_web_address_vocabulary/src/refusal_boundary.dart';
 import 'package:test/test.dart';
 
-/// The field [key] of the object [text] decodes to, reached by a read, so
-/// its path is `key`.
-JsonValue _at(String key, Object? object) =>
-    JsonValue.decode(jsonEncode(object)).asObject().value(key);
+/// [object] as a decoded [JsonObject] at the root, so a field read from it
+/// has the key as its path. The caller reads the field, since checked_json
+/// takes only a constant key.
+JsonObject _object(Map<String, Object?> object) =>
+    JsonValue.decode(jsonEncode(object)).asObject();
 
 /// The [FormatException] [decode] throws, with the stack trace it carries.
 (FormatException, StackTrace) _refusalOf(void Function() decode) {
@@ -52,7 +53,7 @@ void main() {
 
     test('refuses a value that is not a string', () {
       expect(
-        () => decodeOrigin(_at('origin', {'origin': 3})),
+        () => decodeOrigin(_object({'origin': 3}).value('origin')),
         _refusal('`origin` is not an origin'),
       );
     });
@@ -120,9 +121,9 @@ void main() {
     test('refuses a missing part, naming the whole path', () {
       expect(
         () => decodeAddressPrefix(
-          _at('under', {
+          _object({
             'under': {'origin': 'https://a.example'},
-          }),
+          }).value('under'),
         ),
         _refusal('`under.pathPrefix` is not present'),
       );
@@ -131,9 +132,9 @@ void main() {
     test('refuses an invalid part, naming the whole path', () {
       expect(
         () => decodeAddressPrefix(
-          _at('under', {
+          _object({
             'under': {'origin': 'not a site', 'pathPrefix': '/a/'},
-          }),
+          }).value('under'),
         ),
         _refusal('`under.origin` is not an origin'),
       );
@@ -141,7 +142,9 @@ void main() {
 
     test('refuses one that is not an object', () {
       expect(
-        () => decodeAddressPrefix(_at('under', {'under': 'https://a/'})),
+        () => decodeAddressPrefix(
+          _object({'under': 'https://a/'}).value('under'),
+        ),
         _refusal('`under` is not an object'),
       );
     });
@@ -150,13 +153,13 @@ void main() {
       const key = 'https://a.example/download?tempauth=SECRET';
       expect(
         () => decodeAddressPrefix(
-          _at('under', {
+          _object({
             'under': {
               'origin': 'https://a.example',
               'pathPrefix': '/a/',
               key: 1,
             },
-          }),
+          }).value('under'),
         ),
         _refusal(
           '`under` is not limited to the fields its decoder reads (1 more)',
@@ -182,34 +185,36 @@ void main() {
     final cases = <String, (Object? Function(), String)>{
       'origin with a query': (
         () => decodeOrigin(
-          _at('origin', {'origin': 'https://a.example/download?$secret'}),
+          _object({'origin': 'https://a.example/download?$secret'})
+              .value('origin'),
         ),
         '`origin` is not an origin',
       ),
       'origin with a port too big to read': (
         () => decodeOrigin(
-          _at('origin', {
-            'origin': 'https://secret.example:99999999999999999999',
-          }),
+          _object({'origin': 'https://secret.example:99999999999999999999'})
+              .value('origin'),
         ),
         '`origin` is not an origin',
       ),
       'web path climbing out': (
-        () => decodeWebPath(_at('path', {'path': '/../download?$secret'})),
+        () => decodeWebPath(
+          _object({'path': '/../download?$secret'}).value('path'),
+        ),
         '`path` is not a web path',
       ),
       'path prefix with no trailing slash': (
-        () => decodePathPrefix(_at('p', {'p': '/download?$secret'})),
+        () => decodePathPrefix(_object({'p': '/download?$secret'}).value('p')),
         '`p` is not a path prefix',
       ),
       'origin inside an address prefix': (
         () => decodeAddressPrefix(
-          _at('under', {
+          _object({
             'under': {
               'origin': 'https://a.example/download?$secret',
               'pathPrefix': '/a/',
             },
-          }),
+          }).value('under'),
         ),
         '`under.origin` is not an origin',
       ),
@@ -247,7 +252,7 @@ void main() {
       test('$name, from a read', () {
         final (refusal, stackTrace) = _refusalOf(
           () => readOrRefuse(
-            _at('under', {'under': 1}),
+            _object({'under': 1}).value('under'),
             DecodedValueKind.addressPrefix,
             fail,
           ),
@@ -261,7 +266,7 @@ void main() {
       test('$name, from a parser', () {
         final (refusal, stackTrace) = _refusalOf(
           () => parsedOrRefuse<Object>(
-            _at('under', {'under': 'x'}),
+            _object({'under': 'x'}).value('under'),
             (_) => fail(),
             DecodedValueKind.addressPrefix,
           ),
