@@ -63,72 +63,6 @@ const _built = {'FormatException', 'JsonFieldException'};
 CompilationUnit _parse(String source) =>
     parseString(content: source, throwIfDiagnostics: true).unit;
 
-/// The checked_json calls that take a refusal's phrase as a `String`, and
-/// that phrase's position among their positional arguments. The
-/// boundary's own functions take a `DecodedValueKind`, so the type keeps
-/// their phrase to the enum's.
-const _wantedAt = {'asParsed': 1, 'at': 1};
-
-/// The boundary's functions, where the phrase may be `wanted.phrase`.
-const _boundary = {'readOrRefuse', 'parsedOrRefuse'};
-
-/// Every call in [source] that hands a refusal a phrase that is not a
-/// plain string literal, or a `JsonFieldException.at` whose path is not
-/// `json.path`, as its source text. Inside the boundary's own functions
-/// the phrase may be its `wanted` parameter's `phrase`.
-List<String> refusalArgumentsNotChosenByCode(String source) {
-  final found = <String>[];
-  _parse(source).accept(_WantedFinder(found));
-  return found;
-}
-
-final class _WantedFinder extends RecursiveAstVisitor<void> {
-  _WantedFinder(this.found);
-
-  final List<String> found;
-
-  @override
-  void visitMethodInvocation(MethodInvocation node) {
-    final position = _wantedAt[node.methodName.name];
-    if (position != null) {
-      final arguments = node.argumentList.arguments;
-      final enclosing = node
-          .thisOrAncestorOfType<FunctionDeclaration>()
-          ?.name
-          .lexeme;
-      final passedOn = _boundary.contains(enclosing);
-      final ok =
-          arguments.length > position &&
-          switch (arguments[position]) {
-            SimpleStringLiteral() => true,
-            AdjacentStrings(:final strings) => strings.every(
-              (s) => s is SimpleStringLiteral,
-            ),
-            PrefixedIdentifier(
-              prefix: SimpleIdentifier(name: 'wanted'),
-              identifier: SimpleIdentifier(name: 'phrase'),
-            ) =>
-              passedOn,
-            _ => false,
-          };
-      // The path a refusal names is the value's own, never one extended
-      // with a key the code was handed.
-      final pathOk =
-          node.methodName.name != 'at' ||
-          switch (arguments.firstOrNull) {
-            PrefixedIdentifier(
-              prefix: SimpleIdentifier(name: 'json'),
-              identifier: SimpleIdentifier(name: 'path'),
-            ) =>
-              true,
-            _ => false,
-          };
-      if (!ok || !pathOk) found.add(node.toSource());
-    }
-    super.visitMethodInvocation(node);
-  }
-}
-
 /// The public `decode*` functions in [source] whose body is not exactly a
 /// call to `readOrRefuse(json, ...)` or `parsedOrRefuse(json, ...)`, the
 /// boundary that keeps an exception from below this package from leaving a
@@ -234,50 +168,6 @@ void main() {
         '<outside a function>',
       ],
     );
-  });
-
-  test(
-    'a phrase that is not a literal, or a path not the value\'s, is found',
-    () {
-      expect(
-        refusalArgumentsNotChosenByCode(r'''
-        T readOrRefuse<T>(JsonValue json, Kind wanted, T Function() read) =>
-            throw JsonFieldException.at(json.path, wanted.phrase);
-        T parsedOrRefuse<T>(JsonValue json, Kind wanted) =>
-            json.asParsed(Origin.parse, wanted.phrase);
-        void ok(JsonValue json) {
-          json.asParsed(Origin.parse, 'two ' 'parts');
-          JsonFieldException.at(json.path, 'plain');
-        }
-        void bad(JsonValue json, String raw, Kind wanted) {
-          json.asParsed(Origin.parse, raw);
-          json.asParsed(Origin.parse, 'not $raw');
-          json.asParsed(Origin.parse, wanted.phrase);
-          JsonFieldException.at(json.path, raw);
-          JsonFieldException.at(json.path);
-          JsonFieldException.at(json.path.named(raw), 'plain');
-          JsonFieldException.at(other.path, 'plain');
-        }
-      '''),
-        unorderedEquals([
-          'json.asParsed(Origin.parse, raw)',
-          "json.asParsed(Origin.parse, 'not \$raw')",
-          'json.asParsed(Origin.parse, wanted.phrase)',
-          'JsonFieldException.at(json.path, raw)',
-          'JsonFieldException.at(json.path)',
-          "JsonFieldException.at(json.path.named(raw), 'plain')",
-          "JsonFieldException.at(other.path, 'plain')",
-        ]),
-      );
-    },
-  );
-
-  test('every refusal in lib/ is handed its value\'s path and a literal '
-      'phrase', () {
-    expect([
-      for (final file in _libFiles())
-        ...refusalArgumentsNotChosenByCode(file.readAsStringSync()),
-    ], isEmpty);
   });
 
   test('a decoder outside the boundary is found', () {

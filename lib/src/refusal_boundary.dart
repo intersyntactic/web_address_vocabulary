@@ -4,15 +4,15 @@ import 'package:checked_json/checked_json.dart';
 /// uses for it. A refusal's phrase can come only from here, so no caller
 /// can hand one text of its own.
 enum DecodedValueKind {
-  origin('an origin'),
-  webPath('a web path'),
-  pathPrefix('a path prefix'),
-  addressPrefix('an address prefix');
+  origin(WantedPhrase('an origin')),
+  webPath(WantedPhrase('a web path')),
+  pathPrefix(WantedPhrase('a path prefix')),
+  addressPrefix(WantedPhrase('an address prefix'));
 
   const DecodedValueKind(this.phrase);
 
   /// What a refusal says the value should have been: `an origin`.
-  final String phrase;
+  final WantedPhrase phrase;
 }
 
 /// What [read] returns, reading [json]. A [JsonFieldException] from

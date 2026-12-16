@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0
+
+Breaking: move to `^0.4.0` and `checked_json: ^0.7.0`. Every decoder takes
+a checked_json `JsonValue`, so a dependent moves with it.
+
+- Nothing here changes in shape: the decoders and encoders are the same.
+- A decoder now also refuses what checked_json 0.7.0 refuses where the
+  value came from: whole numbers from 2^53 to 1e21, strings with a lone
+  surrogate or a noncharacter, and more than 1,000,000 values in all. A
+  `JsonObject` sorts its keys, so `decodedFields` positions count in
+  sorted order.
+
 ## 0.3.0
 
 Breaking: every decoder takes a checked_json `JsonValue` and no field name.
