@@ -23,13 +23,17 @@ String? canonicalHost(String host) {
     return _ipv6(host.substring(1, host.length - 1));
   }
   // A `%` the standard can't decode stays a `%`, and anything outside
-  // ASCII is mapped by the standard (`％４１` is `a`); no domain here may
-  // hold either, so both are refused while decoding.
+  // ASCII is mapped by the standard (`％４１` is `a`), so both are refused,
+  // written or escaped. The check comes before lowercasing, which maps
+  // some of it to ASCII too (U+212A KELVIN SIGN becomes `k`).
   if (host.isEmpty) return null;
-  final decoded = percentDecoded(host)?.toLowerCase();
-  if (decoded == null) return null;
-  if (_endsInANumber(decoded)) return _ipv4(decoded);
-  return _domain.hasMatch(decoded) ? decoded : null;
+  final decoded = percentDecoded(host);
+  if (decoded == null || decoded.codeUnits.any((c) => c > 0x7f)) {
+    return null;
+  }
+  final lowered = decoded.toLowerCase();
+  if (_endsInANumber(lowered)) return _ipv4(lowered);
+  return _domain.hasMatch(lowered) ? lowered : null;
 }
 
 final _domain = RegExp(r'^[a-z0-9_-]+(\.[a-z0-9_-]+)*$');

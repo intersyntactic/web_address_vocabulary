@@ -48,6 +48,14 @@ void main() {
       expect(Origin.parse('https://%EF%BB%BFa.example'), isNull);
     });
 
+    test('refuses an escaped non-ASCII host that lowercases to ASCII', () {
+      // U+212A KELVIN SIGN lowercases to an ASCII k, and on the VM U+0130
+      // (capital I with a dot) to an ASCII i, a host the URL Standard maps
+      // elsewhere.
+      expect(Origin.parse('https://%E2%84%AA.example'), isNull);
+      expect(Origin.parse('https://%C4%B0.example'), isNull);
+    });
+
     test('accepts ports 1 to 65535, and keeps the default', () {
       expect(Origin.parse('https://a.example:1')?.value.port, 1);
       expect(Origin.parse('https://a.example:65535')?.value.port, 65535);

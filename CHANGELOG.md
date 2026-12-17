@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.2
+
+- A host whose escapes decode to anything outside ASCII is refused, as a
+  host written outside ASCII already was. It used to be lowercased first,
+  and Dart's lowercasing turns some of it into ASCII:
+  `https://%E2%84%AA.example` (U+212A KELVIN SIGN) was accepted as
+  `https://k.example`, and on the VM `https://%C4%B0.example` (U+0130) as
+  `https://i.example`. The request went to the host it was compared as,
+  but U+0130 names a different host under the URL Standard (an `xn--`
+  name), so a rule granting `https://i.example` matched an address whose
+  writer meant another site.
+
 ## 0.4.1
 
 - A decoder no longer wraps checked_json's `asParsed` in a catch of its
