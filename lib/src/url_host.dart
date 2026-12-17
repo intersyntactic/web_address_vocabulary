@@ -25,7 +25,7 @@ String? canonicalHost(String host) {
   // A `%` the standard can't decode stays a `%`, and anything outside
   // ASCII is mapped by the standard (`％４１` is `a`), so both are refused,
   // written or escaped. The check comes before lowercasing, which maps
-  // some of it to ASCII too (the Kelvin sign `K` becomes `k`).
+  // some of it to ASCII too (U+212A KELVIN SIGN becomes `k`).
   if (host.isEmpty) return null;
   final decoded = percentDecoded(host);
   if (decoded == null || decoded.codeUnits.any((c) => c > 0x7f)) {

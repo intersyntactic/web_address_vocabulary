@@ -49,7 +49,9 @@ void main() {
     });
 
     test('refuses an escaped non-ASCII host that lowercases to ASCII', () {
-      // The Kelvin sign K, U+212A, lowercases to an ASCII k.
+      // U+212A KELVIN SIGN lowercases to an ASCII k, and on the VM U+0130
+      // (capital I with a dot) to an ASCII i, a host the URL Standard maps
+      // elsewhere.
       expect(Origin.parse('https://%E2%84%AA.example'), isNull);
       expect(Origin.parse('https://%C4%B0.example'), isNull);
     });
