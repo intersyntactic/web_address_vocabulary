@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.2
+
+- A host whose escapes decode to anything outside ASCII is refused, as a
+  host written outside ASCII already was. It used to be lowercased first,
+  and lowercasing turns the Kelvin sign (`%E2%84%AA`) into an ASCII `k`, so
+  `https://%E2%84%AA.example` was accepted as `https://k.example`: the same
+  host, reached as compared, but a second spelling of it.
+
 ## 0.4.1
 
 - A decoder no longer wraps checked_json's `asParsed` in a catch of its
