@@ -1,31 +1,32 @@
 import 'package:checked_json/checked_json.dart';
 
-import 'refusal_boundary.dart';
 import 'web_address.dart';
 
 // A decoder takes the value it reads and no field name: a refusal names the
 // path the read took to reach it (`json.path`), which only code can build.
+// A parse goes through `asParsed`, which turns anything the parser throws
+// into a refusal carrying only that path and the phrase.
 
 // Origin
 
 Object? encodeOrigin(Origin origin) => origin.value.toString();
 
 Origin decodeOrigin(JsonValue json) =>
-    parsedOrRefuse(json, Origin.parse, DecodedValueKind.origin);
+    json.asParsed(Origin.parse, const WantedPhrase('an origin'));
 
 // WebPath
 
 Object? encodeWebPath(WebPath path) => path.value;
 
 WebPath decodeWebPath(JsonValue json) =>
-    parsedOrRefuse(json, WebPath.parse, DecodedValueKind.webPath);
+    json.asParsed(WebPath.parse, const WantedPhrase('a web path'));
 
 // PathPrefix
 
 Object? encodePathPrefix(PathPrefix prefix) => prefix.value;
 
 PathPrefix decodePathPrefix(JsonValue json) =>
-    parsedOrRefuse(json, PathPrefix.parse, DecodedValueKind.pathPrefix);
+    json.asParsed(PathPrefix.parse, const WantedPhrase('a path prefix'));
 
 // AddressPrefix
 
@@ -36,13 +37,9 @@ Object? encodeAddressPrefix(AddressPrefix prefix) => {
 
 /// Refuses a key other than `origin` and `pathPrefix` by count, never by
 /// name, since the keys are the sender's.
-AddressPrefix decodeAddressPrefix(JsonValue json) => readOrRefuse(
-  json,
-  DecodedValueKind.addressPrefix,
-  () => json.asObject().strictly(
-    (r) => AddressPrefix.of(
-      decodeOrigin(r.value('origin')),
-      decodePathPrefix(r.value('pathPrefix')),
-    ),
+AddressPrefix decodeAddressPrefix(JsonValue json) => json.asObject().strictly(
+  (r) => AddressPrefix.of(
+    decodeOrigin(r.value('origin')),
+    decodePathPrefix(r.value('pathPrefix')),
   ),
 );

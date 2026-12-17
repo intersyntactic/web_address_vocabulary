@@ -1,3 +1,5 @@
+import 'percent_decoding.dart';
+
 /// [host], as written in an http(s) address (an IPv6 address in its
 /// brackets), in the URL Standard's serialisation, or null when the
 /// standard's host parser fails it or it is a domain outside the labels
@@ -20,25 +22,15 @@ String? canonicalHost(String host) {
   if (host.startsWith('[') && host.endsWith(']')) {
     return _ipv6(host.substring(1, host.length - 1));
   }
-  // A `%` the standard can't decode stays a `%`, which no domain may hold.
-  // Anything outside printable ASCII is refused before decoding, which
-  // would throw on it; the standard would map some of it (`％４１` is `a`).
-  if (host.isEmpty ||
-      host.contains(_undecodable) ||
-      host.codeUnits.any((c) => c < 0x21 || c > 0x7e)) {
-    return null;
-  }
-  final String decoded;
-  try {
-    decoded = Uri.decodeComponent(host).toLowerCase();
-  } on FormatException {
-    return null;
-  }
+  // A `%` the standard can't decode stays a `%`, and anything outside
+  // ASCII is mapped by the standard (`％４１` is `a`); no domain here may
+  // hold either, so both are refused while decoding.
+  if (host.isEmpty) return null;
+  final decoded = percentDecoded(host)?.toLowerCase();
+  if (decoded == null) return null;
   if (_endsInANumber(decoded)) return _ipv4(decoded);
   return _domain.hasMatch(decoded) ? decoded : null;
 }
-
-final _undecodable = RegExp('%(?![0-9a-fA-F]{2})');
 
 final _domain = RegExp(r'^[a-z0-9_-]+(\.[a-z0-9_-]+)*$');
 

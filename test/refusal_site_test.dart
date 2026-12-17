@@ -63,44 +63,6 @@ const _built = {'FormatException', 'JsonFieldException'};
 CompilationUnit _parse(String source) =>
     parseString(content: source, throwIfDiagnostics: true).unit;
 
-/// The public `decode*` functions in [source] whose body is not exactly a
-/// call to `readOrRefuse(json, ...)` or `parsedOrRefuse(json, ...)`, the
-/// boundary that keeps an exception from below this package from leaving a
-/// decoder with its input.
-///
-/// Also every decoder it examined, so a scan that found none can't pass.
-({List<String> examined, List<String> outside}) decodersOutsideTheBoundary(
-  String source,
-) {
-  final decoders = [
-    for (final declaration in _parse(
-      source,
-    ).declarations.whereType<FunctionDeclaration>())
-      if (declaration.name.lexeme.startsWith('decode')) declaration,
-  ];
-  return (
-    examined: [for (final d in decoders) d.name.lexeme],
-    outside: [
-      for (final d in decoders)
-        if (!_readsThroughTheBoundary(d.functionExpression.body)) d.name.lexeme,
-    ],
-  );
-}
-
-bool _readsThroughTheBoundary(FunctionBody body) => switch (body) {
-  ExpressionFunctionBody(
-    expression: MethodInvocation(
-      target: null,
-      methodName: SimpleIdentifier(name: 'readOrRefuse' || 'parsedOrRefuse'),
-      argumentList: ArgumentList(
-        arguments: [SimpleIdentifier(name: 'json'), _, _],
-      ),
-    ),
-  ) =>
-    true,
-  _ => false,
-};
-
 Iterable<File> _libFiles() =>
     Directory('lib')
         .listSync(recursive: true)
@@ -108,14 +70,12 @@ Iterable<File> _libFiles() =>
         .where((f) => f.path.endsWith('.dart'));
 
 void main() {
-  test('only readOrRefuse builds a refusal', () {
-    expect(
-      [
-        for (final file in _libFiles())
-          ...refusalBuilders(file.readAsStringSync()),
-      ],
-      ['readOrRefuse'],
-    );
+  test('nothing in lib/ builds a refusal', () {
+    final files = _libFiles().toList();
+    expect(files, isNotEmpty);
+    expect([
+      for (final file in files) ...refusalBuilders(file.readAsStringSync()),
+    ], isEmpty);
   });
 
   test('the finder counts every way of writing a construction', () {
@@ -168,44 +128,5 @@ void main() {
         '<outside a function>',
       ],
     );
-  });
-
-  test('a decoder outside the boundary is found', () {
-    final (:examined, :outside) = decodersOutsideTheBoundary('''
-        Origin decodeA(JsonValue json) =>
-            parsedOrRefuse(json, Origin.parse, 'a');
-        Origin decodeB(JsonValue json) => json.asParsed(Origin.parse, 'b');
-        Origin decodeC(JsonValue json) {
-          return readOrRefuse(json, 'c', () => 1);
-        }
-        Origin decodeD(JsonValue json) =>
-            readOrRefuse(other, 'd', () => 1);
-        Origin decodeE(JsonValue json) =>
-            x.readOrRefuse(json, 'e', () => 1);
-        Origin decodeF(JsonValue json) => readOrRefuse(json, 'f', () => 1);
-        Object? encodeA(Origin o) => o;
-      ''');
-    expect(examined, [
-      'decodeA',
-      'decodeB',
-      'decodeC',
-      'decodeD',
-      'decodeE',
-      'decodeF',
-    ]);
-    expect(outside, ['decodeB', 'decodeC', 'decodeD', 'decodeE']);
-  });
-
-  test('every decoder in wire.dart reads through the boundary', () {
-    final (:examined, :outside) = decodersOutsideTheBoundary(
-      File('lib/src/wire.dart').readAsStringSync(),
-    );
-    expect(examined, [
-      'decodeOrigin',
-      'decodeWebPath',
-      'decodePathPrefix',
-      'decodeAddressPrefix',
-    ]);
-    expect(outside, isEmpty);
   });
 }

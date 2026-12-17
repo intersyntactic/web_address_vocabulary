@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.1
+
+- A decoder no longer wraps checked_json's `asParsed` in a catch of its
+  own: `asParsed` already turns whatever a parser throws into a refusal
+  carrying only the path and the phrase, and a test here fails if a
+  checked_json release stops doing that. A bug in `decodeAddressPrefix`'s
+  own code now surfaces as itself instead of as a refusal.
+- `%` escapes are decoded here without `Uri.decodeComponent`, which throws
+  on a malformed escape and drops a byte order mark that starts the text.
+  So a path prefix segment starting `%EF%BB%BF` keeps it, as the URL
+  Standard does (`/a/` no longer covers `/%EF%BB%BFa/x`), and a host
+  holding one is refused, as any non-ASCII domain is.
+
 ## 0.4.0
 
 Breaking: move to `^0.4.0` and `checked_json: ^0.7.0`. Every decoder takes
