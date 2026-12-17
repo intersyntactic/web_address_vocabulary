@@ -44,6 +44,10 @@ const _fuzzAlphabet = [
 
 void main() {
   group('Origin.parse', () {
+    test('refuses an escaped byte order mark in a host', () {
+      expect(Origin.parse('https://%EF%BB%BFa.example'), isNull);
+    });
+
     test('accepts ports 1 to 65535, and keeps the default', () {
       expect(Origin.parse('https://a.example:1')?.value.port, 1);
       expect(Origin.parse('https://a.example:65535')?.value.port, 65535);
@@ -93,10 +97,7 @@ void main() {
         Origin.parse('https://A.Example'),
         Origin.parse('https://a.example'),
       );
-      expect(
-        Origin.parse('https://1.2.3.4.'),
-        Origin.parse('https://1.2.3.4'),
-      );
+      expect(Origin.parse('https://1.2.3.4.'), Origin.parse('https://1.2.3.4'));
     });
 
     test('refuses a domain with a trailing dot, another name for it', () {
@@ -268,6 +269,11 @@ void main() {
       expect(drive.covers(path('/drives/abc')), isFalse, reason: 'itself');
       expect(drive.covers(path('/drives/')), isFalse);
       expect(drive.covers(path('/other/abc/x')), isFalse);
+    });
+
+    test('keeps a byte order mark that starts a segment', () {
+      expect(prefix('/a/').covers(path('/%EF%BB%BFa/x')), isFalse);
+      expect(prefix('/%EF%BB%BFa/').covers(path('/%EF%BB%BFa/x')), isTrue);
     });
 
     test('compares segments canonically, either spelling', () {

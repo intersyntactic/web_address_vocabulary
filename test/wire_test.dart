@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart';
-import 'package:is_web_address_vocabulary/src/refusal_boundary.dart';
 import 'package:test/test.dart';
 
 /// [object] as a decoded [JsonObject] at the root, so a field read from it
@@ -233,7 +232,9 @@ void main() {
     }
   });
 
-  group('whatever is thrown below a decoder leaves as a refusal', () {
+  // The decoders rely on asParsed turning whatever a parser throws into a
+  // refusal; this fails if a checked_json release stops doing that.
+  group('whatever a parser throws leaves asParsed as a refusal', () {
     const secret = 'tempauth=SECRET';
     final failures = <String, Never Function()>{
       'a FormatException with a source': () =>
@@ -249,29 +250,14 @@ void main() {
           ),
     };
     for (final MapEntry(key: name, value: fail) in failures.entries) {
-      test('$name, from a read', () {
+      test(name, () {
         final (refusal, stackTrace) = _refusalOf(
-          () => readOrRefuse(
-            _object({'under': 1}).value('under'),
-            DecodedValueKind.addressPrefix,
-            fail,
-          ),
+          () => _object({'under': 'x'})
+              .value('under')
+              .asParsed<Object>((_) => fail(), const WantedPhrase('an origin')),
         );
-        expect(refusal.message, '`under` is not an address prefix');
+        expect(refusal.message, '`under` is not an origin');
         expect(refusal.source, isNull);
-        expect('$refusal', isNot(contains('SECRET')));
-        expect('$stackTrace', isNot(contains('SECRET')));
-      });
-
-      test('$name, from a parser', () {
-        final (refusal, stackTrace) = _refusalOf(
-          () => parsedOrRefuse<Object>(
-            _object({'under': 'x'}).value('under'),
-            (_) => fail(),
-            DecodedValueKind.addressPrefix,
-          ),
-        );
-        expect(refusal.message, '`under` is not an address prefix');
         expect('$refusal', isNot(contains('SECRET')));
         expect('$stackTrace', isNot(contains('SECRET')));
       });

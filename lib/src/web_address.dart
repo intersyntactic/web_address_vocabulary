@@ -1,3 +1,4 @@
+import 'percent_decoding.dart';
 import 'url_host.dart';
 
 /// An http(s) site a request may be sent to: scheme, host and
@@ -207,16 +208,13 @@ final class PathPrefix {
 }
 
 /// [joined]'s `/`-separated segments, each decoded and encoded again with
-/// [Uri.encodeComponent], or null when one isn't UTF-8. [joined] is from a
-/// [WebPath], so every escape in it is well formed.
+/// [Uri.encodeComponent], or null when one isn't UTF-8.
 List<String>? _canonicalSegments(String joined) {
   final canonical = <String>[];
   for (final segment in joined.split('/')) {
-    try {
-      canonical.add(Uri.encodeComponent(Uri.decodeComponent(segment)));
-    } on FormatException {
-      return null;
-    }
+    final decoded = percentDecoded(segment);
+    if (decoded == null) return null;
+    canonical.add(Uri.encodeComponent(decoded));
   }
   return canonical;
 }
