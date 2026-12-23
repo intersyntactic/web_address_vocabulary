@@ -366,6 +366,8 @@ void main() {
         '/me/drive/root:/Reports/%2F.docx:/content',
         '/me/drive/root:/Reports/%5C.docx:/content',
         '/me/drive/root:/Reports/%FF.docx:/content',
+        '/me/drive/root:/Reports/a%3Fb.docx:/content',
+        '/me/drive/root:/Reports/a%23b.docx:/content',
       ]) {
         final path = WebPath.parse(raw);
         expect(path, isNotNull, reason: raw);
@@ -401,8 +403,8 @@ void main() {
         '!',
         '=',
         '@',
-        '#',
-        '?',
+        ';',
+        '[',
         'é',
         '😀',
         'p',
