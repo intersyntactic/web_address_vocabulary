@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.4
+
+- `PathSegment.parse` allows a set of characters rather than refusing a
+  list: printable ASCII but `/`, `\` and `:`, and outside ASCII only
+  letters, marks, decimal digits, spaces, dashes, brackets, connectors,
+  quotes and currency signs. 0.4.3's list missed characters that NFKC
+  folds to structure, such as `︰` (to `..`), `︓` (to `:`) and `℀` (to
+  `a/c`); none in the allowed categories does, and a character newer than
+  the SDK's Unicode tables is refused. Emoji and other symbols (`©`, `½`)
+  are now refused too.
+
 ## 0.4.3
 
 - `PathSegment`: a name, such as a file name the model chose, sent as

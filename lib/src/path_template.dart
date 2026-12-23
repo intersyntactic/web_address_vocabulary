@@ -13,26 +13,20 @@ final class PathSegment {
   static const mostCodeUnits = 255;
 
   /// [decoded], the name as written rather than as escaped, or null when it
-  /// is empty, longer than [mostCodeUnits], only dots, holds `/`, `\` or
-  /// `:` or a character a Unicode compatibility mapping turns into one of
-  /// them or into dots, a C0 control, DEL or a C1 control (U+0080 to
-  /// U+009F), U+FEFF, or a lone surrogate, or when its escaped form would
-  /// be refused as a [WebPath]. That last covers `..` anywhere, and the
-  /// text `%2e`, `%2f`, `%5c` or `%25`, whose escaped forms a server that
-  /// decodes twice would read as structure. U+FEFF is refused because a
-  /// decoder that drops a byte order mark, as Dart's `Uri.pathSegments`
-  /// does, reads a name of only U+FEFF as an empty segment, which names the
-  /// folder rather than a file in it.
+  /// is empty, longer than [mostCodeUnits], only dots, holds a character
+  /// outside [_allowedCharacter]'s set, or when its escaped form would be
+  /// refused as a [WebPath]. That last covers `..` anywhere, and the text
+  /// `%2e`, `%2f`, `%5c` or `%25`, whose escaped forms a server that
+  /// decodes twice would read as structure.
   ///
   /// It guards structure only: a name a server refuses for other reasons,
   /// such as SharePoint's `"`, `*`, `<`, `>`, `?` or `|`, is escaped and
   /// sent, and the server refuses it.
   static PathSegment? parse(String decoded) {
     if (decoded.isEmpty || decoded.length > mostCodeUnits) return null;
-    if (_onlyDots.hasMatch(decoded) || decoded.contains(_refusedCharacter)) {
+    if (!_allowedName.hasMatch(decoded) || _onlyDots.hasMatch(decoded)) {
       return null;
     }
-    if (_hasLoneSurrogate(decoded)) return null;
     final encoded = Uri.encodeComponent(decoded);
     if (WebPath.parse('/$encoded') == null) return null;
     return PathSegment._(decoded, encoded);
@@ -40,27 +34,19 @@ final class PathSegment {
 
   static final _onlyDots = RegExp(r'^\.+$');
 
-  static final _refusedCharacter = RegExp(
-    // Dots, slashes, backslashes and colons in fullwidth, small and other
-    // compatibility forms, which NFKC folds to ASCII.
-    r'[/\\:\x00-\x1f\x7f-\x9f\uFEFF\u2024-\u2026\uFE52\uFF0E'
-    r'\u2215\u2044\uFF0F\uFE68\uFF3C\uFE55\uFF1A\u2236]',
-  );
+  /// Printable ASCII but `/`, `\` and `:`, and outside ASCII only letters,
+  /// marks, decimal digits, spaces, dashes, brackets, connectors, quotes
+  /// and currency signs. No character in those categories folds under NFKC
+  /// to `/`, `\`, `:`, `.`, `%`, `?` or `#`, as `\uFE30` folds to `..` and `\u2100`
+  /// to `a/c`, so a server that folds names can't find structure in one.
+  /// Anything else is refused: controls, U+FEFF (which Dart's
+  /// `Uri.pathSegments` drops, making a name of only U+FEFF empty), lone
+  /// surrogates, symbols, and characters newer than this SDK's tables.
+  static const _allowedCharacter =
+      r'[\x20-\x2e\x30-\x39\x3b-\x5b\x5d-\x7e'
+      r'\p{L}\p{M}\p{Nd}\p{Zs}\p{Pd}\p{Ps}\p{Pe}\p{Pc}\p{Pi}\p{Pf}\p{Sc}]';
 
-  static bool _hasLoneSurrogate(String text) {
-    final units = text.codeUnits;
-    for (var i = 0; i < units.length; i++) {
-      final unit = units[i];
-      if (unit >= 0xdc00 && unit <= 0xdfff) return true;
-      if (unit >= 0xd800 && unit <= 0xdbff) {
-        if (i + 1 >= units.length) return true;
-        final next = units[i + 1];
-        if (next < 0xdc00 || next > 0xdfff) return true;
-        i++;
-      }
-    }
-    return false;
-  }
+  static final _allowedName = RegExp('^$_allowedCharacter+\$', unicode: true);
 
   /// The name as written.
   final String text;
