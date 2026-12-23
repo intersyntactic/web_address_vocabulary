@@ -8,11 +8,8 @@ const _graphWrite =
     '/me/drive/root:/Reports/{name}.docx:/content'
     '?%40microsoft.graph.conflictBehavior=fail';
 
-/// Every code point that NFKC or NFKD folds to text holding `/`, `\`, `:`,
-/// `.`, `%`, `?` or `#` in Unicode 16.0, listed by Python's unicodedata:
-/// `[cp for cp in range(0x80, 0x110000) if not 0xD800 <= cp <= 0xDFFF and
-/// any(n != chr(cp) and set(n) & set('/\\:.%?#') for n in
-/// (normalize('NFKC', chr(cp)), normalize('NFKD', chr(cp))))]`.
+/// Every code point whose NFKC or NFKD form differs from it and holds `/`,
+/// `\`, `:`, `.`, `%`, `?` or `#`, as of Unicode 16.0.
 const _foldsToStructure = [
   0x2024,
   0x2025,
@@ -123,6 +120,20 @@ void main() {
         '\udc00\ud800',
         '\ufeff',
         'a\ufeffb',
+        ' ',
+        '\u00A0',
+        '\u3000',
+        '. .',
+        ' .',
+        '.\u0301',
+        'a%3Ab',
+        'a%3ab',
+        '%41',
+        'x%3F',
+        'x%23',
+        '%\uFF12\uFF45',
+        'a%2\uFF46b',
+        '%\u0301',
         '\uff0e\uff0e',
         '\u2025',
         'a\uff0fb',
@@ -160,6 +171,11 @@ void main() {
     test('accepts letters, quotes, dashes and currency; refuses symbols', () {
       for (final name in [
         'Nick\u2019s report',
+        '50%.docx',
+        '100% done',
+        '%',
+        'a%_b',
+        '\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645',
         'caf\u00E9',
         'a \u2013 b',
         '\u201Cq\u201D',

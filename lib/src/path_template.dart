@@ -12,19 +12,31 @@ final class PathSegment {
   /// fixes beside a hole, such as `.docx`, is not counted.
   static const mostCodeUnits = 255;
 
-  /// [decoded], the name as written rather than as escaped, or null when it
-  /// is empty, longer than [mostCodeUnits], only dots, holds a character
-  /// outside [_allowedCharacter]'s set, or when its escaped form would be
-  /// refused as a [WebPath]. That last covers `..` anywhere, and the text
-  /// `%2e`, `%2f`, `%5c` or `%25`, whose escaped forms a server that
-  /// decodes twice would read as structure.
+  /// [decoded], the name as written rather than as escaped, or null when:
+  ///
+  /// - it is empty or longer than [mostCodeUnits];
+  /// - it holds anything but printable ASCII other than `/`, `\` and `:`,
+  ///   letters, marks, decimal digits, spaces, dashes, brackets, connectors,
+  ///   quotes, currency signs, and the zero-width non-joiner and joiner;
+  ///   so controls, U+FEFF, lone surrogates, symbols, emoji and punctuation
+  ///   outside ASCII are refused;
+  /// - it is only spaces, dots and marks, which a server that trims
+  ///   trailing spaces and dots reads as an empty segment, naming the
+  ///   folder;
+  /// - a `%` in it comes before a letter, digit or mark in any script, which
+  ///   a server that decodes twice could read as an escape (`a%3Ab` to
+  ///   Graph's `:`), or after folding fullwidth digits (`%\uFF12\uFF46`
+  ///   to `%2f`); `50%.docx` and `100% done` are still names;
+  /// - its escaped form would be refused as a [WebPath], as `..` anywhere is.
   ///
   /// It guards structure only: a name a server refuses for other reasons,
   /// such as SharePoint's `"`, `*`, `<`, `>`, `?` or `|`, is escaped and
   /// sent, and the server refuses it.
   static PathSegment? parse(String decoded) {
     if (decoded.isEmpty || decoded.length > mostCodeUnits) return null;
-    if (!_allowedName.hasMatch(decoded) || _onlyDots.hasMatch(decoded)) {
+    if (!_allowedName.hasMatch(decoded) ||
+        _onlySpacesDotsAndMarks.hasMatch(decoded) ||
+        _percentBeforeAlphanumeric.hasMatch(decoded)) {
       return null;
     }
     final encoded = Uri.encodeComponent(decoded);
@@ -32,19 +44,23 @@ final class PathSegment {
     return PathSegment._(decoded, encoded);
   }
 
-  static final _onlyDots = RegExp(r'^\.+$');
+  static final _onlySpacesDotsAndMarks = RegExp(
+    r'^[\p{Zs}\p{M}.]+$',
+    unicode: true,
+  );
 
-  /// Printable ASCII but `/`, `\` and `:`, and outside ASCII only letters,
-  /// marks, decimal digits, spaces, dashes, brackets, connectors, quotes
-  /// and currency signs. No character in those categories folds under NFKC
-  /// to `/`, `\`, `:`, `.`, `%`, `?` or `#`, as `\uFE30` folds to `..` and `\u2100`
-  /// to `a/c`, so a server that folds names can't find structure in one.
-  /// Anything else is refused: controls, U+FEFF (which Dart's
-  /// `Uri.pathSegments` drops, making a name of only U+FEFF empty), lone
-  /// surrogates, symbols, and characters newer than this SDK's tables.
+  static final _percentBeforeAlphanumeric = RegExp(
+    r'%[\p{L}\p{N}\p{M}]',
+    unicode: true,
+  );
+
+  /// No character in these categories folds under NFKC to `/`, `\`, `:`,
+  /// `.`, `%`, `?` or `#`, as U+FE30 folds to `..` and U+2100 to `a/c`, and
+  /// a character newer than this SDK's Unicode tables is in none of them.
   static const _allowedCharacter =
       r'[\x20-\x2e\x30-\x39\x3b-\x5b\x5d-\x7e'
-      r'\p{L}\p{M}\p{Nd}\p{Zs}\p{Pd}\p{Ps}\p{Pe}\p{Pc}\p{Pi}\p{Pf}\p{Sc}]';
+      r'\p{L}\p{M}\p{Nd}\p{Zs}\p{Pd}\p{Ps}\p{Pe}\p{Pc}\p{Pi}\p{Pf}\p{Sc}'
+      r'\u200C\u200D]';
 
   static final _allowedName = RegExp('^$_allowedCharacter+\$', unicode: true);
 

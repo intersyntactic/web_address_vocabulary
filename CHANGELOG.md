@@ -5,11 +5,20 @@
 - `PathSegment.parse` allows a set of characters rather than refusing a
   list: printable ASCII but `/`, `\` and `:`, and outside ASCII only
   letters, marks, decimal digits, spaces, dashes, brackets, connectors,
-  quotes and currency signs. 0.4.3's list missed characters that NFKC
-  folds to structure, such as `︰` (to `..`), `︓` (to `:`) and `℀` (to
-  `a/c`); none in the allowed categories does, and a character newer than
-  the SDK's Unicode tables is refused. Emoji and other symbols (`©`, `½`)
-  are now refused too.
+  quotes, currency signs and the zero-width non-joiner and joiner. 0.4.3's
+  list missed characters that NFKC folds to structure, such as U+FE30 (to
+  `..`), U+FE13 (to `:`) and U+2100 (to `a/c`); none in the allowed
+  categories does, and a character newer than the SDK's Unicode tables is
+  refused.
+- A `%` before a letter, digit or mark in any script is refused: `a%3Ab`
+  decodes twice to Graph's `:` separator, and `%` with fullwidth digits
+  folds to an escape. `50%.docx` and `100% done` still pass.
+- A name of only spaces, dots and marks is refused, since a server that
+  trims trailing spaces and dots reads it as an empty segment.
+- Emoji and other symbols (`©`, `½`), and punctuation outside ASCII that
+  isn't a dash, bracket, connector or quote (`•`, `§`, `…`, `・`, `。`), are
+  now refused, so an existing document whose name holds one can't be read
+  or written through a `{name}` hole.
 
 ## 0.4.3
 
