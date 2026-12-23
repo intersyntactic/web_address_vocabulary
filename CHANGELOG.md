@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.3
+
+- `PathSegment`: a name, such as a file name the model chose, sent as
+  exactly one path segment. `parse` takes the name as written and refuses
+  an empty name, one of only dots, one over `PathSegment.mostCodeUnits`
+  (255 UTF-16 code units), one holding `/`, `\`, `:`, a C0 control, DEL, a
+  C1 control, U+FEFF or a lone surrogate, and one whose escaped form isn't
+  a `WebPath`.
+- `PathTemplate`: a `WebPath` with `{name}` holes in its path, text fixed
+  beside a hole (`{name}.docx`) and an optional fixed query. `fill` puts
+  each `PathSegment` in as one escaped segment, or gives null when the
+  result isn't a `WebPath`; `match` is its inverse and accepts one spelling
+  per name, so `fill(match(p))` is `p` when `p`'s query is the template's.
+- `encodePathSegment` / `decodePathSegment` and `encodePathTemplate` /
+  `decodePathTemplate`.
+
 ## 0.4.2
 
 - A host whose escapes decode to anything outside ASCII is refused, as a

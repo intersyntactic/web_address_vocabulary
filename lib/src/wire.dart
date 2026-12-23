@@ -1,5 +1,6 @@
 import 'package:checked_json/checked_json.dart';
 
+import 'path_template.dart';
 import 'web_address.dart';
 
 // A decoder takes the value it reads and no field name: a refusal names the
@@ -27,6 +28,20 @@ Object? encodePathPrefix(PathPrefix prefix) => prefix.value;
 
 PathPrefix decodePathPrefix(JsonValue json) =>
     json.asParsed(PathPrefix.parse, const WantedPhrase('a path prefix'));
+
+// PathSegment: the name as written, never as escaped.
+
+Object? encodePathSegment(PathSegment segment) => segment.text;
+
+PathSegment decodePathSegment(JsonValue json) =>
+    json.asParsed(PathSegment.parse, const WantedPhrase('a path segment'));
+
+// PathTemplate
+
+Object? encodePathTemplate(PathTemplate template) => template.value;
+
+PathTemplate decodePathTemplate(JsonValue json) =>
+    json.asParsed(PathTemplate.parse, const WantedPhrase('a path template'));
 
 // AddressPrefix
 

@@ -16,6 +16,16 @@ depends on nothing but `checked_json`, for reading that JSON.
   whole site.
 - `AddressPrefix`: an `Origin` and a `PathPrefix` on it, such as where a
   trajectory's replies go or how far a fetch grant reaches.
+- `PathSegment`: a name, such as a file name the model chose, sent as
+  exactly one path segment. `parse` takes the name as written, not as
+  escaped, and returns null for an empty name, one of only dots, one over
+  `PathSegment.mostCodeUnits` (255), one holding `/`, `\`, `:`, a
+  control character or a lone surrogate, and one whose escaped form isn't a
+  `WebPath`.
+- `PathTemplate`: a `WebPath` with named holes in its path, such as
+  `/me/drive/root:/Reports/{name}.docx:/content`. `fill` puts a
+  `PathSegment` in each hole as exactly one segment; `match` is its
+  inverse, accepting one spelling per name, so `fill(match(p))` is `p`.
 
 Each has an `encodeX` / `decodeX` pair. A decode takes the checked_json
 `JsonValue` it reads and throws a `JsonFieldException` naming the path the
