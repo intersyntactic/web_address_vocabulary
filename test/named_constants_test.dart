@@ -9,6 +9,9 @@ import 'package:test/test.dart';
 /// value back through the type's own `parse` gives the same value.
 final Map<String, bool Function()> _roundTrips = {
   'WebPath.root': () => WebPath.parse(WebPath.root.value) == WebPath.root,
+  'PathSegment.mostCodeUnits': () =>
+      PathSegment.parse('a' * PathSegment.mostCodeUnits) != null &&
+      PathSegment.parse('a' * (PathSegment.mostCodeUnits + 1)) == null,
 };
 
 /// `Type.name` for every public `static const` declared in `lib/`, read
