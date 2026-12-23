@@ -18,10 +18,13 @@ depends on nothing but `checked_json`, for reading that JSON.
   trajectory's replies go or how far a fetch grant reaches.
 - `PathSegment`: a name, such as a file name the model chose, sent as
   exactly one path segment. `parse` takes the name as written, not as
-  escaped, and returns null for an empty name, one of only dots, one over
-  `PathSegment.mostCodeUnits` (255), one holding `/`, `\`, `:`, a
-  look-alike of one of them or of a dot, a control character or a lone surrogate, and one whose escaped form isn't a
-  `WebPath`.
+  escaped. It allows printable ASCII but `/`, `\` and `:`, and outside
+  ASCII only letters, marks, decimal digits, spaces, dashes, brackets,
+  connectors, quotes and currency signs, none of which Unicode
+  compatibility folding turns into structure. It also refuses a name over
+  `PathSegment.mostCodeUnits` (255), one of only spaces, dots and marks,
+  one with a `%` before a letter or digit, and one whose escaped form isn't
+  a `WebPath`.
 - `PathTemplate`: a `WebPath` with named holes in its path, such as
   `/me/drive/root:/Reports/{name}.docx:/content`. `fill` puts a
   `PathSegment` in each hole as exactly one segment; `matchPath` is its

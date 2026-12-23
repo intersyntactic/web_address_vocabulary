@@ -8,21 +8,62 @@ const _graphWrite =
     '/me/drive/root:/Reports/{name}.docx:/content'
     '?%40microsoft.graph.conflictBehavior=fail';
 
-/// Whether [unit] alone is refused for what it is, as opposed to for the
-/// text around it.
-bool _refusedAlone(int unit) =>
-    unit <= 0x1f ||
-    (unit >= 0x7f && unit <= 0x9f) ||
-    (unit >= 0xd800 && unit <= 0xdfff) ||
-    unit == 0xfeff ||
-    unit == 0x2e ||
-    unit == 0x2f ||
-    unit == 0x5c ||
-    unit == 0x3a ||
-    const {
-      0x2024, 0x2025, 0x2026, 0xfe52, 0xff0e, 0x2215, 0x2044, 0xff0f, //
-      0xfe68, 0xff3c, 0xfe55, 0xff1a, 0x2236,
-    }.contains(unit);
+/// Every code point whose NFKC or NFKD form differs from it and holds `/`,
+/// `\`, `:`, `.`, `%`, `?` or `#`, as of Unicode 16.0.
+const _foldsToStructure = [
+  0x2024,
+  0x2025,
+  0x2026,
+  0x2047,
+  0x2048,
+  0x2049,
+  0x2100,
+  0x2101,
+  0x2105,
+  0x2106,
+  0x2488,
+  0x2489,
+  0x248A,
+  0x248B,
+  0x248C,
+  0x248D,
+  0x248E,
+  0x248F,
+  0x2490,
+  0x2491,
+  0x2492,
+  0x2493,
+  0x2494,
+  0x2495,
+  0x2496,
+  0x2497,
+  0x2498,
+  0x2499,
+  0x249A,
+  0x249B,
+  0x2A74,
+  0x33C2,
+  0x33C7,
+  0x33D8,
+  0xFE13,
+  0xFE16,
+  0xFE19,
+  0xFE30,
+  0xFE52,
+  0xFE55,
+  0xFE56,
+  0xFE5F,
+  0xFE68,
+  0xFE6A,
+  0xFF03,
+  0xFF05,
+  0xFF0E,
+  0xFF0F,
+  0xFF1A,
+  0xFF1F,
+  0xFF3C,
+  0x1F100,
+];
 
 /// [segment]'s properties that make it one segment whatever it holds.
 void _expectOneSegment(PathSegment segment) {
@@ -42,7 +83,7 @@ void main() {
         '50% done.docx',
         'a=b&c?d#e@f.docx',
         "it's (final)!.docx",
-        '😀.docx',
+        '\u65E5\u672C.docx',
         '.hidden',
         'x.',
       ]) {
@@ -79,6 +120,20 @@ void main() {
         '\udc00\ud800',
         '\ufeff',
         'a\ufeffb',
+        ' ',
+        '\u00A0',
+        '\u3000',
+        '. .',
+        ' .',
+        '.\u0301',
+        'a%3Ab',
+        'a%3ab',
+        '%41',
+        'x%3F',
+        'x%23',
+        '%\uFF12\uFF45',
+        'a%2\uFF46b',
+        '%\u0301',
         '\uff0e\uff0e',
         '\u2025',
         'a\uff0fb',
@@ -95,19 +150,71 @@ void main() {
     });
 
     test('refuses a name longer than mostCodeUnits, counting code units', () {
-      final pair = '😀';
+      final pair = '\u{20000}';
       expect(pair.length, 2);
       final atCap = pair * (PathSegment.mostCodeUnits ~/ 2);
       expect(PathSegment.parse(atCap), isNotNull);
-      expect(PathSegment.parse('$atCap😀'), isNull);
+      expect(PathSegment.parse('$atCap$pair'), isNull);
     });
 
-    test('decides every single code unit by what it is', () {
-      for (var unit = 0; unit <= 0xffff; unit++) {
-        final segment = PathSegment.parse(String.fromCharCode(unit));
-        expect(segment == null, _refusedAlone(unit), reason: '$unit');
-        if (segment != null) _expectOneSegment(segment);
+    test('refuses every character NFKC folds to structure', () {
+      for (final codePoint in _foldsToStructure) {
+        final character = String.fromCharCode(codePoint);
+        expect(
+          PathSegment.parse('a${character}b'),
+          isNull,
+          reason: '$codePoint',
+        );
       }
+    });
+
+    test('accepts letters, quotes, dashes and currency; refuses symbols', () {
+      for (final name in [
+        'Nick\u2019s report',
+        '50%.docx',
+        '100% done',
+        '%',
+        'a%_b',
+        '\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645',
+        'caf\u00E9',
+        'a \u2013 b',
+        '\u201Cq\u201D',
+        '\u20AC5',
+        '\u65E5\u672C',
+        '\u{20000}',
+      ]) {
+        expect(PathSegment.parse(name)?.text, name);
+      }
+      for (final name in [
+        '\u{1F600}',
+        '\u00A9',
+        '\u2122',
+        '\u00BD',
+        '\u00B2',
+        '\u2215',
+        '\u2044',
+        '\u2236',
+        '\u00A7',
+        '\u200E',
+      ]) {
+        expect(
+          PathSegment.parse('a${name}b'),
+          isNull,
+          reason: name.runes.toString(),
+        );
+      }
+    });
+
+    test('every single code point it accepts is exactly one segment', () {
+      var accepted = 0;
+      for (var codePoint = 0; codePoint <= 0x10FFFF; codePoint++) {
+        if (codePoint >= 0xD800 && codePoint <= 0xDFFF) continue;
+        final segment = PathSegment.parse(String.fromCharCode(codePoint));
+        if (segment == null) continue;
+        accepted++;
+        _expectOneSegment(segment);
+      }
+      expect(accepted, greaterThan(100000));
     });
 
     test('anything it accepts is exactly one segment', () {
