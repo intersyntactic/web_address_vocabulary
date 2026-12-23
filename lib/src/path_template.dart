@@ -8,19 +8,25 @@ final class PathSegment {
   const PathSegment._(this.text, this.encoded);
 
   /// The most UTF-16 code units a name may have, as SharePoint and Windows
-  /// count a name's length.
+  /// count a name's length. It caps the name alone: text a [PathTemplate]
+  /// fixes beside a hole, such as `.docx`, is not counted.
   static const mostCodeUnits = 255;
 
   /// [decoded], the name as written rather than as escaped, or null when it
   /// is empty, longer than [mostCodeUnits], only dots, holds `/`, `\` or
-  /// `:`, a C0 control, DEL or a C1 control (U+0080 to U+009F), U+FEFF, or
-  /// a lone surrogate, or when its escaped form would be refused as a
-  /// [WebPath]. U+FEFF is refused because a decoder that drops a byte order
-  /// mark, as Dart's `Uri.pathSegments` does, reads a name of only U+FEFF
-  /// as an empty segment, which names the folder rather than a file in it.
-  /// That last covers `..` anywhere, and the text `%2e`, `%2f`, `%5c` or
-  /// `%25`, whose escaped forms a server that decodes twice would read as
-  /// structure.
+  /// `:` or a character a Unicode compatibility mapping turns into one of
+  /// them or into dots, a C0 control, DEL or a C1 control (U+0080 to
+  /// U+009F), U+FEFF, or a lone surrogate, or when its escaped form would
+  /// be refused as a [WebPath]. That last covers `..` anywhere, and the
+  /// text `%2e`, `%2f`, `%5c` or `%25`, whose escaped forms a server that
+  /// decodes twice would read as structure. U+FEFF is refused because a
+  /// decoder that drops a byte order mark, as Dart's `Uri.pathSegments`
+  /// does, reads a name of only U+FEFF as an empty segment, which names the
+  /// folder rather than a file in it.
+  ///
+  /// It guards structure only: a name a server refuses for other reasons,
+  /// such as SharePoint's `"`, `*`, `<`, `>`, `?` or `|`, is escaped and
+  /// sent, and the server refuses it.
   static PathSegment? parse(String decoded) {
     if (decoded.isEmpty || decoded.length > mostCodeUnits) return null;
     if (_onlyDots.hasMatch(decoded) || decoded.contains(_refusedCharacter)) {
@@ -34,7 +40,12 @@ final class PathSegment {
 
   static final _onlyDots = RegExp(r'^\.+$');
 
-  static final _refusedCharacter = RegExp(r'[/\\:\x00-\x1f\x7f-\x9f\ufeff]');
+  static final _refusedCharacter = RegExp(
+    // Dots, slashes, backslashes and colons in fullwidth, small and other
+    // compatibility forms, which NFKC folds to ASCII.
+    r'[/\\:\x00-\x1f\x7f-\x9f\uFEFF\u2024-\u2026\uFE52\uFF0E'
+    r'\u2215\u2044\uFF0F\uFE68\uFF3C\uFE55\uFF1A\u2236]',
+  );
 
   static bool _hasLoneSurrogate(String text) {
     final units = text.codeUnits;
@@ -55,7 +66,7 @@ final class PathSegment {
   final String text;
 
   /// The name as sent, escaped by [Uri.encodeComponent]: the one spelling
-  /// [PathTemplate.fill] writes and [PathTemplate.match] accepts.
+  /// [PathTemplate.fill] writes and [PathTemplate.matchPath] accepts.
   final String encoded;
 
   @override
@@ -138,12 +149,15 @@ final class PathTemplate {
     return WebPath.parse(filled.toString());
   }
 
-  /// The fill of each hole that makes [path], ignoring its query, or null
-  /// when there is none. Fixed text is compared byte for byte, and a hole's
-  /// text must be its [PathSegment]'s [PathSegment.encoded], so a name has
-  /// one spelling: `fill(match(p)!)` gives `p` back whenever `p`'s query is
-  /// the template's.
-  Map<String, PathSegment>? match(WebPath path) {
+  /// The fill of each hole that makes [path]'s path, or null when there is
+  /// none. Its query is not looked at, so a match says nothing about it:
+  /// a caller that cares checks the query itself. Fixed text is compared
+  /// byte for byte, so `:` and `%3A` differ here though [PathPrefix] treats
+  /// them as one, and a hole's text must be its [PathSegment]'s
+  /// [PathSegment.encoded], so a name has one spelling:
+  /// `fill(matchPath(p)!)` gives `p` back whenever `p`'s query is the
+  /// template's.
+  Map<String, PathSegment>? matchPath(WebPath path) {
     final queryAt = path.value.indexOf('?');
     final raw = queryAt < 0 ? path.value : path.value.substring(0, queryAt);
     if (!raw.startsWith('/')) return null;

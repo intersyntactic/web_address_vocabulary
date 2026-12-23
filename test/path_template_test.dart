@@ -18,7 +18,11 @@ bool _refusedAlone(int unit) =>
     unit == 0x2e ||
     unit == 0x2f ||
     unit == 0x5c ||
-    unit == 0x3a;
+    unit == 0x3a ||
+    const {
+      0x2024, 0x2025, 0x2026, 0xfe52, 0xff0e, 0x2215, 0x2044, 0xff0f, //
+      0xfe68, 0xff3c, 0xfe55, 0xff1a, 0x2236,
+    }.contains(unit);
 
 /// [segment]'s properties that make it one segment whatever it holds.
 void _expectOneSegment(PathSegment segment) {
@@ -75,6 +79,12 @@ void main() {
         '\udc00\ud800',
         '\ufeff',
         'a\ufeffb',
+        '\uff0e\uff0e',
+        '\u2025',
+        'a\uff0fb',
+        'a\uff1ab',
+        'a\uff3cb',
+        'a\u2215b',
       ]) {
         expect(
           PathSegment.parse(name),
@@ -137,10 +147,10 @@ void main() {
         '{',
         '}',
         'é',
-        'İ',
-        'K',
-        ' ',
-        '‎',
+        '\u0130',
+        '\u212A',
+        '\u00A0',
+        '\u200E',
         '😀',
         '\ud800',
         '\x00',
@@ -223,7 +233,7 @@ void main() {
     });
   });
 
-  group('PathTemplate.match', () {
+  group('PathTemplate.matchPath', () {
     final template = PathTemplate.parse(_graphWrite)!;
 
     test('gives back the fill, ignoring the query', () {
@@ -231,7 +241,9 @@ void main() {
         final path = WebPath.parse(
           '/me/drive/root:/Reports/Q3%20plan.docx:/content$query',
         )!;
-        expect(template.match(path), {'name': PathSegment.parse('Q3 plan')});
+        expect(template.matchPath(path), {
+          'name': PathSegment.parse('Q3 plan'),
+        });
       }
     });
 
@@ -246,7 +258,7 @@ void main() {
       ]) {
         final path = WebPath.parse(raw);
         expect(path, isNotNull, reason: raw);
-        expect(template.match(path!), isNull, reason: raw);
+        expect(template.matchPath(path!), isNull, reason: raw);
       }
     });
 
@@ -260,7 +272,7 @@ void main() {
         '/me/drive/root:/Reports/x.docx:/content/',
         '',
       ]) {
-        expect(template.match(WebPath.parse(raw)!), isNull, reason: raw);
+        expect(template.matchPath(WebPath.parse(raw)!), isNull, reason: raw);
       }
     });
 
@@ -300,8 +312,8 @@ void main() {
         final path = twoHoles.fill(fills);
         if (path == null) continue;
         filled++;
-        expect(twoHoles.match(path), fills);
-        expect(twoHoles.fill(twoHoles.match(path)!), path);
+        expect(twoHoles.matchPath(path), fills);
+        expect(twoHoles.fill(twoHoles.matchPath(path)!), path);
       }
       expect(filled, greaterThan(1000));
     });

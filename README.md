@@ -20,12 +20,13 @@ depends on nothing but `checked_json`, for reading that JSON.
   exactly one path segment. `parse` takes the name as written, not as
   escaped, and returns null for an empty name, one of only dots, one over
   `PathSegment.mostCodeUnits` (255), one holding `/`, `\`, `:`, a
-  control character or a lone surrogate, and one whose escaped form isn't a
+  look-alike of one of them or of a dot, a control character or a lone surrogate, and one whose escaped form isn't a
   `WebPath`.
 - `PathTemplate`: a `WebPath` with named holes in its path, such as
   `/me/drive/root:/Reports/{name}.docx:/content`. `fill` puts a
-  `PathSegment` in each hole as exactly one segment; `match` is its
-  inverse, accepting one spelling per name, so `fill(match(p))` is `p`.
+  `PathSegment` in each hole as exactly one segment; `matchPath` is its
+  inverse on the path, ignoring the query, and accepts one spelling per
+  name, so `fill(matchPath(p))` is `p` when `p`'s query is the template's.
 
 Each has an `encodeX` / `decodeX` pair. A decode takes the checked_json
 `JsonValue` it reads and throws a `JsonFieldException` naming the path the
