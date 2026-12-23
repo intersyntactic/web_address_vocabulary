@@ -15,11 +15,11 @@ final class PathSegment {
   /// [decoded], the name as written rather than as escaped, or null when:
   ///
   /// - it is empty or longer than [mostCodeUnits];
-  /// - it holds anything but printable ASCII other than `/`, `\` and `:`,
-  ///   letters, marks, decimal digits, spaces, dashes, brackets, connectors,
-  ///   quotes, currency signs, and the zero-width non-joiner and joiner;
-  ///   so controls, U+FEFF, lone surrogates, symbols, emoji and punctuation
-  ///   outside ASCII are refused;
+  /// - it holds anything but printable ASCII other than `/`, `\`, `:`,
+  ///   `?` and `#`, letters, marks, decimal digits, spaces, dashes,
+  ///   brackets, connectors, quotes, currency signs, and the zero-width
+  ///   non-joiner and joiner; so controls, U+FEFF, lone surrogates,
+  ///   symbols, emoji and punctuation outside ASCII are refused;
   /// - it is only spaces, dots and marks, which a server that trims
   ///   trailing spaces and dots reads as an empty segment, naming the
   ///   folder;
@@ -29,8 +29,13 @@ final class PathSegment {
   ///   to `%2f`); `50%.docx` and `100% done` are still names;
   /// - its escaped form would be refused as a [WebPath], as `..` anywhere is.
   ///
+  /// `?` and `#` are refused though they are escaped, since a server that
+  /// decodes `%3F` before reading the path would start the query there,
+  /// and a query after the hole, such as Graph's `conflictBehavior`, would
+  /// go unread.
+  ///
   /// It guards structure only: a name a server refuses for other reasons,
-  /// such as SharePoint's `"`, `*`, `<`, `>`, `?` or `|`, is escaped and
+  /// such as SharePoint's `"`, `*`, `<`, `>` or `|`, is escaped and
   /// sent, and the server refuses it.
   static PathSegment? parse(String decoded) {
     if (decoded.isEmpty || decoded.length > mostCodeUnits) return null;
@@ -58,7 +63,7 @@ final class PathSegment {
   /// `.`, `%`, `?` or `#`, as U+FE30 folds to `..` and U+2100 to `a/c`, and
   /// a character newer than this SDK's Unicode tables is in none of them.
   static const _allowedCharacter =
-      r'[\x20-\x2e\x30-\x39\x3b-\x5b\x5d-\x7e'
+      r'[\x20-\x22\x24-\x2e\x30-\x39\x3b-\x3e\x40-\x5b\x5d-\x7e'
       r'\p{L}\p{M}\p{Nd}\p{Zs}\p{Pd}\p{Ps}\p{Pe}\p{Pc}\p{Pi}\p{Pf}\p{Sc}'
       r'\u200C\u200D]';
 

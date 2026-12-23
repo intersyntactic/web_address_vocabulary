@@ -18,7 +18,7 @@ depends on nothing but `checked_json`, for reading that JSON.
   trajectory's replies go or how far a fetch grant reaches.
 - `PathSegment`: a name, such as a file name the model chose, sent as
   exactly one path segment. `parse` takes the name as written, not as
-  escaped. It allows printable ASCII but `/`, `\` and `:`, and outside
+  escaped. It allows printable ASCII but `/`, `\`, `:`, `?` and `#`, and outside
   ASCII only letters, marks, decimal digits, spaces, dashes, brackets,
   connectors, quotes and currency signs, none of which Unicode
   compatibility folding turns into structure. It also refuses a name over

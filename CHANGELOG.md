@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.5
+
+- `PathSegment.parse` refuses `?` and `#`. 0.4.4 refused what NFKC folds to
+  them but allowed the characters themselves, escaped as `%3F` and `%23`.
+  A server that decodes `%3F` before reading the path, as Graph does
+  `%2F`, would start the query inside the name: a write to
+  `a%3Fb.docx:/content?@microsoft.graph.conflictBehavior=fail` would leave
+  `conflictBehavior` unread and replace a file it was only allowed to
+  create.
+- Cost: a document whose name holds `#`, which SharePoint allows, can't be
+  read or written through a `{name}` hole. SharePoint already refuses `?`
+  in a name. Whether Graph decodes `%3F` and `%23` hasn't been tested.
+
 ## 0.4.4
 
 - `PathSegment.parse` allows a set of characters rather than refusing a
